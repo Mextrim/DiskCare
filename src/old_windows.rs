@@ -418,6 +418,7 @@ mod tests {
     fn walks_only_the_fixture_and_removes_it() {
         let base = std::env::temp_dir().join(format!("diskcare-old-test-{}", std::process::id()));
         std::fs::create_dir(&base).unwrap();
+        let base = crate::canonical_test_path(&base);
         std::fs::create_dir(base.join("nested")).unwrap();
         let sample = base.join("nested").join("sample.bin");
         std::fs::write(&sample, b"sample").unwrap();
@@ -439,9 +440,10 @@ mod tests {
     #[test]
     fn reparse_directory_does_not_follow_target() {
         let base = std::env::temp_dir().join(format!("diskcare-link-test-{}", std::process::id()));
+        std::fs::create_dir(&base).unwrap();
+        let base = crate::canonical_test_path(&base);
         let tree = base.join("tree");
         let outside = base.join("outside");
-        std::fs::create_dir(&base).unwrap();
         std::fs::create_dir(&tree).unwrap();
         std::fs::create_dir(&outside).unwrap();
         std::fs::write(outside.join("keep.txt"), b"keep").unwrap();

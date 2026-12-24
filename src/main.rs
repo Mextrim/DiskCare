@@ -45,6 +45,17 @@ use theme::{
     c_warn,
 };
 
+// Windows CI can expose TEMP through an 8.3 alias. Fixtures use the same
+// normalized DOS path that the handle-based deletion checks expect.
+#[cfg(test)]
+fn canonical_test_path(path: &std::path::Path) -> std::path::PathBuf {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    let path = std::fs::canonicalize(path).unwrap();
+    let wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    assert!(wide.starts_with(&[92, 92, 63, 92]));
+    std::ffi::OsString::from_wide(&wide[4..]).into()
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Tab {
     Overview,

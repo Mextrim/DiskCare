@@ -563,6 +563,7 @@ mod tests {
             .as_nanos();
         let base = env::temp_dir().join(format!("diskcare-delete-test-{id}"));
         fs::create_dir(&base).unwrap();
+        let base = crate::canonical_test_path(&base);
         let path = base.join("test.tmp");
         fs::write(&path, b"fixture").unwrap();
         let item = Item {
