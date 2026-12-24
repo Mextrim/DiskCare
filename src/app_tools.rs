@@ -25,18 +25,7 @@ foreach ($path in $paths) {
       uninstall=[string]$_.UninstallString})
   }
 }
-$startup = New-Object 'System.Collections.Generic.List[object]'
-foreach ($path in @('HKCU:\Software\Microsoft\Windows\CurrentVersion\Run',
-                    'HKLM:\Software\Microsoft\Windows\CurrentVersion\Run')) {
-  if (Test-Path $path) {
-    $key = Get-Item $path
-    foreach ($n in $key.GetValueNames()) {
-      $startup.Add(@{name=$n; source=if ($path.StartsWith('HKCU')) {'Текущий пользователь'} else {'Все пользователи'};
-        command=[string]$key.GetValue($n)})
-    }
-  }
-}
-ConvertTo-Json -InputObject @{apps=@($apps.ToArray()); startup=@($startup.ToArray())} -Depth 5 -Compress
+ConvertTo-Json -InputObject @{apps=@($apps.ToArray())} -Depth 5 -Compress
 "#;
 
 const REMOVE_APPX: &str = r#"
@@ -91,6 +80,12 @@ fn system_dir() -> Result<PathBuf, String> {
         .ok_or_else(|| "Не найдена папка Windows.".into())
 }
 fn powershell(script: &str, package: Option<&str>) -> Result<String, String> {
+    run_powershell(script, package.map(|v| ("DISKCARE_PACKAGE", v)))
+}
+pub(super) fn powershell_value(script: &str, value: Option<&str>) -> Result<String, String> {
+    run_powershell(script, value.map(|v| ("DISKCARE_STARTUP", v)))
+}
+fn run_powershell(script: &str, value: Option<(&str, &str)>) -> Result<String, String> {
     let exe = system_dir()?.join("WindowsPowerShell/v1.0/powershell.exe");
     let mut command = Command::new(exe);
     command
@@ -102,8 +97,8 @@ fn powershell(script: &str, package: Option<&str>) -> Result<String, String> {
             script,
         ])
         .creation_flags(0x08000000);
-    if let Some(id) = package {
-        command.env("DISKCARE_PACKAGE", id);
+    if let Some((key, value)) = value {
+        command.env(key, value);
     }
     let out = command.output().map_err(|e| e.to_string())?;
     if !out.status.success() {
@@ -118,7 +113,7 @@ fn powershell(script: &str, package: Option<&str>) -> Result<String, String> {
         .trim()
         .to_owned())
 }
-fn message(text: &str) {
+pub(super) fn message(text: &str) {
     unsafe {
         windows_sys::Win32::UI::WindowsAndMessaging::MessageBoxW(
             ptr::null_mut(),
@@ -266,16 +261,11 @@ struct AppEntry {
     protected: bool,
     uninstall: Option<(PathBuf, String)>,
 }
-#[derive(Clone)]
-struct Startup {
-    name: String,
-    source: String,
-    command: String,
-}
 #[derive(Default)]
 struct Inventory {
     apps: Vec<AppEntry>,
-    startup: Vec<Startup>,
+    startup: Vec<startup::Entry>,
+    startup_error: Option<String>,
 }
 fn parse_inventory(s: &str) -> Result<Inventory, String> {
     let v: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
@@ -306,17 +296,10 @@ fn parse_inventory(s: &str) -> Result<Inventory, String> {
         }
     }
     apps.sort_by_key(|a| a.name.to_lowercase());
-    let startup = v["startup"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|a| Startup {
-            name: text(a, "name"),
-            source: text(a, "source"),
-            command: text(a, "command"),
-        })
-        .collect();
-    Ok(Inventory { apps, startup })
+    Ok(Inventory {
+        apps,
+        ..Default::default()
+    })
 }
 fn security_status() -> Result<String, String> {
     let v: serde_json::Value =
@@ -338,6 +321,8 @@ enum ResultMessage {
     Inventory(Result<Inventory, String>),
     Security(Result<String, String>),
     Removed(Result<(), String>),
+    StartupList(Result<Vec<startup::Entry>, String>),
+    StartupChanged(Result<(), String>, Result<Vec<startup::Entry>, String>),
 }
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum Section {
@@ -358,6 +343,8 @@ pub(super) struct Tools {
     note: String,
     confirm: Option<AppEntry>,
     confirm_pause: bool,
+    confirm_startup: Option<startup::Entry>,
+    startup_note: String,
     security_refresh: Option<std::time::Instant>,
     pause_expiry: Option<std::time::Instant>,
 }
@@ -366,7 +353,7 @@ impl Tools {
         self.rx.is_some()
     }
     pub(super) fn has_confirmation(&self) -> bool {
-        self.confirm.is_some() || self.confirm_pause
+        self.confirm.is_some() || self.confirm_pause || self.confirm_startup.is_some()
     }
     fn scan(&mut self) {
         if self.busy() {
@@ -377,7 +364,15 @@ impl Tools {
         self.started = true;
         self.note = "Чтение списка приложений…".into();
         thread::spawn(move || {
-            let result = powershell(INVENTORY, None).and_then(|s| parse_inventory(&s));
+            let result = powershell(INVENTORY, None)
+                .and_then(|s| parse_inventory(&s))
+                .map(|mut i| {
+                    match startup::list() {
+                        Ok(entries) => i.startup = entries,
+                        Err(e) => i.startup_error = Some(e),
+                    }
+                    i
+                });
             let _ = tx.send(ResultMessage::Inventory(result));
         });
     }
@@ -390,6 +385,29 @@ impl Tools {
         self.security = "Проверка…".into();
         thread::spawn(move || {
             let _ = tx.send(ResultMessage::Security(security_status()));
+        });
+    }
+    fn refresh_startup(&mut self) {
+        if self.busy() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.startup_note = "Чтение автозагрузки…".into();
+        thread::spawn(move || {
+            let _ = tx.send(ResultMessage::StartupList(startup::list()));
+        });
+    }
+    fn change_startup(&mut self, entry: startup::Entry) {
+        if self.busy() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.startup_note = "Изменение автозагрузки…".into();
+        thread::spawn(move || {
+            let result = startup::change(&entry);
+            let _ = tx.send(ResultMessage::StartupChanged(result, startup::list()));
         });
     }
     pub(super) fn poll(&mut self, ctx: &egui::Context) {
@@ -415,6 +433,18 @@ impl Tools {
                         }
                         ResultMessage::Removed(Err(e)) => {
                             self.note = format!("Удаление не выполнено · {e}")
+                        }
+                        ResultMessage::StartupList(result) => self.set_startup_list(result),
+                        ResultMessage::StartupChanged(result, list) => {
+                            let note = match result {
+                                Ok(()) => "Автозагрузка изменена.".to_owned(),
+                                Err(e) => format!("Изменение не выполнено · {e}"),
+                            };
+                            self.set_startup_list(list);
+                            self.startup_note = match &self.inventory.startup_error {
+                                Some(e) => format!("{note} Ошибка обновления списка · {e}"),
+                                None => note,
+                            };
                         }
                     }
                     ctx.request_repaint();
@@ -449,6 +479,19 @@ impl Tools {
                 at.saturating_duration_since(now)
                     .max(Duration::from_millis(150)),
             );
+        }
+    }
+    fn set_startup_list(&mut self, result: Result<Vec<startup::Entry>, String>) {
+        match result {
+            Ok(entries) => {
+                self.inventory.startup = entries;
+                self.inventory.startup_error = None;
+                self.startup_note = "Список автозагрузки обновлён.".into();
+            }
+            Err(e) => {
+                self.inventory.startup_error = Some(e.clone());
+                self.startup_note = format!("Ошибка списка · {e}");
+            }
         }
     }
     fn defender_request(&mut self, pause: bool) {
@@ -678,17 +721,57 @@ impl Tools {
             Section::Startup => {
                 muted(
                     ui,
-                    "Записи реестра Run. Полный список и управление доступны в параметрах Windows.",
+                    "Записи Run и папок автозагрузки. Отключённые записи сохраняются для восстановления.",
                 );
-                if secondary(ui, "Открыть автозагрузку Windows", true) {
-                    if let Err(e) = shell("open", "ms-settings:startupapps", "") {
-                        self.note = e;
+                ui.horizontal_wrapped(|ui| {
+                    if secondary(ui, "Обновить список", !self.busy()) {
+                        self.refresh_startup();
                     }
+                    if secondary(ui, "Параметры Windows", true) {
+                        if let Err(e) = shell("open", "ms-settings:startupapps", "") {
+                            self.startup_note = e;
+                        }
+                    }
+                });
+                if let Some(e) = &self.inventory.startup_error {
+                    ui.label(RichText::new(format!("Ошибка автозагрузки · {e}")).color(c_red()));
                 }
-                for s in &self.inventory.startup {
+                if !self.startup_note.is_empty() {
+                    muted(ui, &self.startup_note);
+                }
+                let entries = self.inventory.startup.clone();
+                if entries.is_empty() && !self.busy() && self.inventory.startup_error.is_none() {
+                    muted(ui, "Записи автозагрузки не найдены.");
+                }
+                for s in entries {
                     panel(ui, |ui| {
-                        ui.label(RichText::new(&s.name).strong().color(c_text()));
-                        muted(ui, &s.source);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(RichText::new(&s.name).strong().color(c_text()));
+                            ui.label(
+                                RichText::new(if s.enabled {
+                                    "Включено"
+                                } else {
+                                    "Отключено"
+                                })
+                                .color(if s.enabled {
+                                    c_accent()
+                                } else {
+                                    c_muted()
+                                }),
+                            );
+                            if secondary(
+                                ui,
+                                if s.enabled {
+                                    "Отключить"
+                                } else {
+                                    "Включить"
+                                },
+                                !self.busy(),
+                            ) {
+                                self.confirm_startup = Some(s.clone());
+                            }
+                        });
+                        muted(ui, s.source());
                         ui.add(
                             egui::Label::new(RichText::new(&s.command).color(c_muted())).truncate(),
                         );
@@ -713,6 +796,31 @@ impl Tools {
                     }
                     if secondary(ui, "Отмена", true) {
                         self.confirm = None;
+                    }
+                });
+            });
+        }
+        if let Some(entry) = self.confirm_startup.clone() {
+            egui::Modal::new(egui::Id::new("change-startup")).show(ctx, |ui| {
+                ui.set_min_width(360.0);
+                ui.label(heading(if entry.enabled { "Отключить автозагрузку?" } else { "Включить автозагрузку?" }, 22.0));
+                muted(ui, &entry.name);
+                muted(ui, entry.source());
+                muted(ui, if entry.enabled {
+                    "Запись будет перемещена в резерв DiskCare. Программу можно включить обратно здесь."
+                } else {
+                    "Запись будет возвращена в автозагрузку Windows."
+                });
+                if entry.needs_admin() {
+                    ui.label(RichText::new("Потребуются права администратора.").color(c_warn()));
+                }
+                ui.horizontal(|ui| {
+                    if primary(ui, if entry.enabled { "Отключить" } else { "Включить" }, true) {
+                        self.confirm_startup = None;
+                        self.change_startup(entry.clone());
+                    }
+                    if secondary(ui, "Отмена", true) {
+                        self.confirm_startup = None;
                     }
                 });
             });

@@ -23,6 +23,7 @@ mod settings;
 mod settings_ui;
 mod space;
 mod space_ui;
+mod startup;
 mod steam_ui;
 mod telegram_ui;
 mod theme;
@@ -2205,6 +2206,9 @@ impl eframe::App for App {
 
 fn main() -> eframe::Result<()> {
     crash_report::install();
+    if startup::handle_mode() {
+        return Ok(());
+    }
     if app_tools::handle_admin_mode() {
         return Ok(());
     }
