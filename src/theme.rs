@@ -64,6 +64,7 @@ pub enum Theme {
     PathOfExile,
     Skyrim,
     Americas,
+    SteamFrost,
 }
 
 #[derive(Clone, Copy)]
@@ -87,11 +88,12 @@ const fn rgb(n: u32) -> Color32 {
 }
 
 impl Theme {
-    pub const ALL: [Self; 60] = [
+    pub const ALL: [Self; 61] = [
         Self::Studio,
         Self::Light,
         Self::Dark,
         Self::Americas,
+        Self::SteamFrost,
         Self::Dota,
         Self::Warcraft,
         Self::NeedForSpeed,
@@ -151,6 +153,7 @@ impl Theme {
     ];
     pub fn id(self) -> &'static str {
         match self {
+            Self::SteamFrost => "steam-frost",
             Self::Americas => "americas-launcher",
             Self::Aurora => "aurora",
             Self::Ember => "ember",
@@ -218,6 +221,7 @@ impl Theme {
     }
     pub fn name(self) -> &'static str {
         match self {
+            Self::SteamFrost => "Steam Frost",
             Self::Americas => "Americas Launcher",
             Self::Aurora => "Aurora",
             Self::Ember => "Ember",
@@ -282,6 +286,7 @@ impl Theme {
     }
     pub fn description(self) -> &'static str {
         match self {
+            Self::SteamFrost => "Сине-угольный интерфейс и зимняя игровая обложка",
             Self::Americas => "Угольный интерфейс, неоновый берег и обложка города",
             Self::Aurora => "Полярное сияние, мята и индиго",
             Self::Ember => "Тёплый уголь и свет янтаря",
@@ -403,10 +408,10 @@ impl Theme {
             self,
             Self::Minecraft | Self::Gta | Self::Cyberpunk | Self::Vodka | Self::NeonGrid
         ) || self.game_pack()
-            || self == Self::Americas
+            || matches!(self, Self::Americas | Self::SteamFrost)
     }
     pub fn newly_added(self) -> bool {
-        self == Self::Americas
+        matches!(self, Self::Americas | Self::SteamFrost)
             || self.game_pack()
             || matches!(
                 self,
@@ -433,6 +438,7 @@ impl Theme {
     }
     pub fn radius(self) -> u8 {
         match self {
+            Self::SteamFrost => 6,
             Self::Americas => 12,
             Self::NeonDrift => 6,
             Self::TurboCircuit => 5,
@@ -487,6 +493,10 @@ impl Theme {
     }
     pub fn palette(self) -> Palette {
         let colors: [u32; 12] = match self {
+            Self::SteamFrost => [
+                0x141d29, 0x19232e, 0x223140, 0x35495c, 0xe9f3ff, 0xa9bfd2, 0x58c8ff, 0x102734,
+                0x80b6ff, 0xd5a0eb, 0xffc36e, 0xff8590,
+            ],
             Self::Americas => [
                 0x111216, 0x17181d, 0x202126, 0x34363e, 0xf1f4fa, 0xb1b8c8, 0x55d6f5, 0x102932,
                 0x83aaff, 0xe298f4, 0xffc36e, 0xff8590,
@@ -839,7 +849,7 @@ mod tests {
     #[test]
     fn new_themes_have_distinct_palettes() {
         let new: Vec<_> = Theme::ALL.into_iter().filter(|t| t.newly_added()).collect();
-        assert_eq!(new.len(), 38);
+        assert_eq!(new.len(), 39);
         for (i, t) in new.iter().enumerate() {
             assert!(!new[..i].iter().any(|other| {
                 other.palette().bg == t.palette().bg && other.palette().accent == t.palette().accent

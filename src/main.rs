@@ -22,6 +22,7 @@ mod settings;
 mod settings_ui;
 mod space;
 mod space_ui;
+mod steam_ui;
 mod theme;
 mod themes_ui;
 mod updater;
@@ -171,6 +172,8 @@ struct App {
     brand: egui::TextureHandle,
     launcher_hero: Option<egui::TextureHandle>,
     launcher_hero_loaded: bool,
+    steam_hero: Option<egui::TextureHandle>,
+    steam_hero_loaded: bool,
     tab: Tab,
     prefs: settings::Preferences,
     settings_section: settings_ui::Section,
@@ -677,6 +680,8 @@ impl App {
             brand,
             launcher_hero: None,
             launcher_hero_loaded: false,
+            steam_hero: None,
+            steam_hero_loaded: false,
             tab: if mode == "--admin-old-windows" {
                 Tab::Cleanup
             } else if mode == "--admin-drivers" {
@@ -1559,6 +1564,10 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
+        if theme::current() == theme::Theme::SteamFrost {
+            steam_ui::overview(self, ui);
+            return;
+        }
         if theme::current() == theme::Theme::Americas {
             launcher_ui::overview(self, ui);
             return;
@@ -2095,7 +2104,9 @@ impl eframe::App for App {
             self.brand.id(),
             self.work != Work::Idle || self.app_tools.busy(),
         );
-        if theme::current().angular() && ctx.screen_rect().width() >= 960.0 {
+        if theme::current() == theme::Theme::SteamFrost {
+            steam_ui::navigation(self, ctx);
+        } else if theme::current().angular() && ctx.screen_rect().width() >= 960.0 {
             self.top_navigation(ctx);
         } else {
             self.sidebar(ctx);

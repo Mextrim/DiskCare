@@ -1,7 +1,7 @@
 use super::*;
 
 // Crop the illustration to fill the card while preserving its aspect ratio.
-fn cover_uv(image: egui::Vec2, frame: egui::Vec2) -> Rect {
+pub(super) fn cover_uv(image: egui::Vec2, frame: egui::Vec2) -> Rect {
     let image_ratio = image.x / image.y.max(1.0);
     let frame_ratio = frame.x / frame.y.max(1.0);
     let half = if frame_ratio > image_ratio {
