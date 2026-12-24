@@ -65,6 +65,7 @@ pub enum Theme {
     Skyrim,
     Americas,
     SteamFrost,
+    SteamClient,
     CurseForge,
     VkNight,
     TelegramLight,
@@ -92,12 +93,13 @@ const fn rgb(n: u32) -> Color32 {
 }
 
 impl Theme {
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 66] = [
         Self::Studio,
         Self::Light,
         Self::Dark,
         Self::Americas,
         Self::SteamFrost,
+        Self::SteamClient,
         Self::CurseForge,
         Self::VkNight,
         Self::TelegramLight,
@@ -166,6 +168,7 @@ impl Theme {
             Self::VkNight => "vk-night",
             Self::CurseForge => "curseforge",
             Self::SteamFrost => "steam-frost",
+            Self::SteamClient => "steam-client",
             Self::Americas => "americas-launcher",
             Self::Aurora => "aurora",
             Self::Ember => "ember",
@@ -238,6 +241,7 @@ impl Theme {
             Self::VkNight => "ВКонтакте · Ночь",
             Self::CurseForge => "CurseForge",
             Self::SteamFrost => "Steam Frost",
+            Self::SteamClient => "Steam Client",
             Self::Americas => "Americas Launcher",
             Self::Aurora => "Aurora",
             Self::Ember => "Ember",
@@ -307,6 +311,7 @@ impl Theme {
             Self::VkNight => "Тёмные панели ВКонтакте, синие акценты и неоновая обложка",
             Self::CurseForge => "Тёмные списки, оранжевые акценты и фэнтезийная обложка",
             Self::SteamFrost => "Сине-угольный интерфейс и зимняя игровая обложка",
+            Self::SteamClient => "Графитовые панели Steam, голубые акценты и боковое меню",
             Self::Americas => "Угольный интерфейс, неоновый берег и обложка города",
             Self::Aurora => "Полярное сияние, мята и индиго",
             Self::Ember => "Тёплый уголь и свет янтаря",
@@ -432,13 +437,17 @@ impl Theme {
             self,
             Self::Minecraft | Self::Gta | Self::Cyberpunk | Self::Vodka | Self::NeonGrid
         ) || self.game_pack()
-            || matches!(self, Self::Americas | Self::SteamFrost | Self::CurseForge)
+            || matches!(
+                self,
+                Self::Americas | Self::SteamFrost | Self::SteamClient | Self::CurseForge
+            )
     }
     pub fn newly_added(self) -> bool {
         matches!(
             self,
             Self::Americas
                 | Self::SteamFrost
+                | Self::SteamClient
                 | Self::CurseForge
                 | Self::VkNight
                 | Self::TelegramLight
@@ -473,6 +482,7 @@ impl Theme {
             Self::VkNight => 10,
             Self::CurseForge => 3,
             Self::SteamFrost => 6,
+            Self::SteamClient => 2,
             Self::Americas => 12,
             Self::NeonDrift => 6,
             Self::TurboCircuit => 5,
@@ -546,6 +556,10 @@ impl Theme {
             Self::SteamFrost => [
                 0x141d29, 0x19232e, 0x223140, 0x35495c, 0xe9f3ff, 0xa9bfd2, 0x58c8ff, 0x102734,
                 0x80b6ff, 0xd5a0eb, 0xffc36e, 0xff8590,
+            ],
+            Self::SteamClient => [
+                0x1b2228, 0x2a2f35, 0x242a30, 0x3b444d, 0xf0f3f6, 0xb1bdc8, 0x56b9f5, 0x102536,
+                0x73bcff, 0xb4a1ef, 0xffc36e, 0xff8590,
             ],
             Self::Americas => [
                 0x111216, 0x17181d, 0x202126, 0x34363e, 0xf1f4fa, 0xb1b8c8, 0x55d6f5, 0x102932,
@@ -899,7 +913,7 @@ mod tests {
     #[test]
     fn new_themes_have_distinct_palettes() {
         let new: Vec<_> = Theme::ALL.into_iter().filter(|t| t.newly_added()).collect();
-        assert_eq!(new.len(), 43);
+        assert_eq!(new.len(), 44);
         for (i, t) in new.iter().enumerate() {
             assert!(!new[..i].iter().any(|other| {
                 other.palette().bg == t.palette().bg && other.palette().accent == t.palette().accent

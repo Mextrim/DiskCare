@@ -70,6 +70,7 @@ pub fn theme_glyph(theme: theme::Theme) -> (char, &'static str) {
         theme::Theme::VkNight => ('\u{f1e0}', SOLID),
         theme::Theme::CurseForge => ('\u{f121}', SOLID),
         theme::Theme::SteamFrost => ('\u{f2dc}', SOLID),
+        theme::Theme::SteamClient => ('\u{f1b6}', BRANDS),
         theme::Theme::Americas => ('\u{f302}', SOLID),
         theme::Theme::Dota => ('\u{f06d}', SOLID),
         theme::Theme::Warcraft => ('\u{f19c}', SOLID),

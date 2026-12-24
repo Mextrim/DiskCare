@@ -48,6 +48,63 @@ impl Filter {
 
 fn preview(p: &egui::Painter, r: Rect, theme: Theme) {
     let c = theme.palette();
+    if theme == Theme::SteamClient {
+        p.rect_filled(r, 2, c.bg);
+        let side = Rect::from_min_max(r.min, Pos2::new(r.left() + r.width() * 0.25, r.bottom()));
+        p.rect_filled(side, 0, c.nav);
+        for i in 0..5 {
+            let y = r.top() + 8.0 + i as f32 * 10.0;
+            if i == 1 {
+                p.rect_filled(
+                    Rect::from_min_size(
+                        Pos2::new(side.left(), y - 4.0),
+                        egui::vec2(side.width(), 9.0),
+                    ),
+                    0,
+                    c.border,
+                );
+            }
+            p.rect_filled(
+                Rect::from_min_size(
+                    Pos2::new(side.left() + 5.0, y - 1.0),
+                    egui::vec2(side.width() * 0.65, 2.0),
+                ),
+                0,
+                if i == 0 { c.accent } else { c.muted },
+            );
+        }
+        let left = side.right() + 8.0;
+        p.rect_filled(
+            Rect::from_min_size(
+                Pos2::new(left, r.top() + 7.0),
+                egui::vec2(r.width() * 0.3, 3.0),
+            ),
+            0,
+            c.text,
+        );
+        let w = (r.right() - left - 12.0) / 3.0;
+        for i in 0..3 {
+            p.rect_filled(
+                Rect::from_min_size(
+                    Pos2::new(left + i as f32 * (w + 3.0), r.top() + 16.0),
+                    egui::vec2(w, 18.0),
+                ),
+                1,
+                c.card,
+            );
+        }
+        for i in 0..2 {
+            p.rect_filled(
+                Rect::from_min_size(
+                    Pos2::new(left, r.top() + 39.0 + i as f32 * 9.0),
+                    egui::vec2(r.right() - left - 4.0, 7.0),
+                ),
+                1,
+                c.card,
+            );
+        }
+        return;
+    }
     if theme.telegram() {
         p.rect_filled(r, 4, c.bg);
         let side = Rect::from_min_max(r.min, Pos2::new(r.left() + r.width() * 0.30, r.bottom()));

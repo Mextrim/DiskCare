@@ -24,6 +24,7 @@ mod settings_ui;
 mod space;
 mod space_ui;
 mod startup;
+mod steam_client_ui;
 mod steam_ui;
 mod telegram_ui;
 mod theme;
@@ -421,9 +422,10 @@ fn paint_section_icon(p: &egui::Painter, r: Rect, kind: usize, color: Color32) {
 }
 fn panel(ui: &mut egui::Ui, f: impl FnOnce(&mut egui::Ui)) {
     let angular = theme::current().angular();
+    let steam = theme::current() == theme::Theme::SteamClient;
     egui::Frame::new()
         .fill(if angular { c_bg() } else { c_card() })
-        .stroke(if angular {
+        .stroke(if angular || steam {
             Stroke::NONE
         } else {
             Stroke::new(1.0_f32, c_border())
@@ -1532,6 +1534,12 @@ impl App {
             });
     }
     fn header(&self, ui: &mut egui::Ui, title: &str, subtitle: &str) {
+        if theme::current() == theme::Theme::SteamClient {
+            ui.label(heading(title, 26.0));
+            muted(ui, subtitle);
+            ui.add_space(12.0);
+            return;
+        }
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("DISKCARE")
@@ -1592,6 +1600,10 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
+        if theme::current() == theme::Theme::SteamClient {
+            steam_client_ui::overview(self, ui);
+            return;
+        }
         if theme::current().telegram() {
             telegram_ui::overview(self, ui);
             return;
@@ -2137,7 +2149,9 @@ impl eframe::App for App {
             self.brand.id(),
             self.work != Work::Idle || self.app_tools.busy(),
         );
-        if theme::current().telegram() {
+        if theme::current() == theme::Theme::SteamClient {
+            steam_client_ui::navigation(self, ctx);
+        } else if theme::current().telegram() {
             telegram_ui::navigation(self, ctx);
         } else if theme::current() == theme::Theme::VkNight {
             vk_ui::navigation(self, ctx);
