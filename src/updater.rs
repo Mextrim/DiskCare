@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
     ptr,
+    time::Instant,
 };
 use windows_sys::Win32::{
     Foundation::{CloseHandle, WAIT_OBJECT_0},
@@ -15,6 +16,7 @@ use windows_sys::Win32::{
 const REPO: &str = "Mextrim/DiskCare";
 const MAX_EXE: usize = 100 * 1024 * 1024;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const CHECK_INTERVAL: Duration = Duration::from_secs(15 * 60);
 
 struct Handle(*mut std::ffi::c_void);
 impl Drop for Handle {
@@ -31,7 +33,7 @@ fn error() -> String {
 fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
     unsafe {
         let session = WinHttpOpen(
-            disks::wide("DiskCare/2.29").as_ptr(),
+            disks::wide(concat!("DiskCare/", env!("CARGO_PKG_VERSION"))).as_ptr(),
             WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
             ptr::null(),
             ptr::null(),
@@ -142,14 +144,14 @@ struct Release {
     digest: String,
     size: usize,
 }
-fn parse_release(data: &[u8]) -> Result<Option<Release>, String> {
+fn parse_release(data: &[u8], current: &str) -> Result<Option<Release>, String> {
     let json: serde_json::Value = serde_json::from_slice(data).map_err(|e| e.to_string())?;
     let tag = json["tag_name"]
         .as_str()
         .and_then(|s| s.strip_prefix('v'))
         .ok_or("Некорректный тег релиза.")?;
     let latest = version(tag).ok_or("Некорректная версия релиза.")?;
-    if latest <= version(VERSION).ok_or("Некорректная версия DiskCare.")? {
+    if latest <= version(current).ok_or("Некорректная версия DiskCare.")? {
         return Ok(None);
     }
     if json["draft"].as_bool() != Some(false) || json["prerelease"].as_bool() != Some(false) {
@@ -180,11 +182,14 @@ fn parse_release(data: &[u8]) -> Result<Option<Release>, String> {
     }))
 }
 fn check() -> Result<Option<Release>, String> {
-    parse_release(&get(
-        "api.github.com",
-        &format!("/repos/{REPO}/releases/latest"),
-        2 * 1024 * 1024,
-    )?)
+    parse_release(
+        &get(
+            "api.github.com",
+            &format!("/repos/{REPO}/releases/latest"),
+            2 * 1024 * 1024,
+        )?,
+        VERSION,
+    )
 }
 fn download(release: &Release) -> Result<PathBuf, String> {
     let data = get(
@@ -226,25 +231,28 @@ enum State {
 pub(super) struct Updater {
     state: State,
     rx: Option<Receiver<ResultMessage>>,
-    started: bool,
+    last_check: Option<Instant>,
 }
 impl Updater {
     fn check(&mut self) {
         let (tx, rx) = mpsc::channel();
         self.rx = Some(rx);
         self.state = State::Busy("Проверка обновлений…");
-        self.started = true;
+        self.last_check = Some(Instant::now());
         thread::spawn(move || {
             let _ = tx.send(ResultMessage::Checked(check()));
         });
     }
-    pub(super) fn poll(&mut self, ctx: &egui::Context, auto: bool) {
-        if !self.started {
-            self.started = true;
-            if auto {
-                self.check();
-            }
-        }
+    fn download(&mut self, release: Release) {
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.state = State::Busy("Загрузка и проверка…");
+        thread::spawn(move || {
+            let result = download(&release);
+            let _ = tx.send(ResultMessage::Downloaded(release, result));
+        });
+    }
+    pub(super) fn poll(&mut self, ctx: &egui::Context, auto: bool, can_restart: bool) {
         if let Some(rx) = &self.rx {
             match rx.try_recv() {
                 Ok(message) => {
@@ -265,6 +273,36 @@ impl Updater {
                 Err(mpsc::TryRecvError::Empty) => {
                     ctx.request_repaint_after(Duration::from_millis(150))
                 }
+            }
+        }
+        if !auto || matches!(self.state, State::Busy(_)) {
+            return;
+        }
+        if let State::Available(r) = &self.state {
+            self.download(r.clone());
+            ctx.request_repaint();
+        } else if let State::Ready(r, p) = &self.state {
+            if can_restart {
+                match start_install(r, p) {
+                    Ok(()) => {
+                        self.state = State::Busy("Установка обновления…");
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    Err(e) => self.state = State::Error(e),
+                }
+            } else {
+                ctx.request_repaint_after(Duration::from_millis(250));
+            }
+        } else if self.rx.is_none() {
+            let elapsed = self
+                .last_check
+                .map(|t| t.elapsed())
+                .unwrap_or(CHECK_INTERVAL);
+            if elapsed >= CHECK_INTERVAL {
+                self.check();
+                ctx.request_repaint();
+            } else {
+                ctx.request_repaint_after(CHECK_INTERVAL - elapsed);
             }
         }
     }
@@ -314,19 +352,15 @@ impl Updater {
             }
             if download_clicked {
                 if let State::Available(r) = &self.state {
-                    let r = r.clone();
-                    let (tx, rx) = mpsc::channel();
-                    self.rx = Some(rx);
-                    self.state = State::Busy("Загрузка и проверка…");
-                    thread::spawn(move || {
-                        let result = download(&r);
-                        let _ = tx.send(ResultMessage::Downloaded(r, result));
-                    });
+                    self.download(r.clone());
                 }
             }
             if let Some((r, p)) = install {
                 match start_install(&r, &p) {
-                    Ok(()) => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                    Ok(()) => {
+                        self.state = State::Busy("Установка обновления…");
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
                     Err(e) => self.state = State::Error(e),
                 }
             }
@@ -453,6 +487,19 @@ mod tests {
         let json = serde_json::json!({"tag_name":"v999.0.0","draft":false,"prerelease":false,
             "assets":[{"name":"DiskCare.exe","browser_download_url":"https://evil.example/DiskCare.exe",
             "digest":format!("sha256:{}", hash(b"x")), "size":4096}]});
-        assert!(parse_release(json.to_string().as_bytes()).is_err());
+        assert!(parse_release(json.to_string().as_bytes(), VERSION).is_err());
+    }
+    #[test]
+    #[ignore = "Downloads the latest GitHub release to LOCALAPPDATA"]
+    fn github_download_verifies_release() {
+        let data = get(
+            "api.github.com",
+            &format!("/repos/{REPO}/releases/latest"),
+            2 * 1024 * 1024,
+        )
+        .unwrap();
+        let release = parse_release(&data, "0.0.0").unwrap().unwrap();
+        let path = download(&release).unwrap();
+        assert_eq!(hash(&fs::read(path).unwrap()), release.digest);
     }
 }

@@ -365,6 +365,9 @@ impl Tools {
     pub(super) fn busy(&self) -> bool {
         self.rx.is_some()
     }
+    pub(super) fn has_confirmation(&self) -> bool {
+        self.confirm.is_some() || self.confirm_pause
+    }
     fn scan(&mut self) {
         if self.busy() {
             return;

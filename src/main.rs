@@ -2084,10 +2084,6 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.app_tools.poll(ctx);
-        self.updater.poll(
-            ctx,
-            self.prefs.auto_updates && std::env::args().nth(1).is_none(),
-        );
         let was_working = self.work != Work::Idle;
         self.events();
         if was_working && self.work == Work::Idle && self.prefs.open_log_after_work {
@@ -2133,6 +2129,22 @@ impl eframe::App for App {
         self.old_windows_dialog(ctx);
         self.settings_dialog(ctx);
         chrome::resize_edges(ctx);
+        let can_restart = self.work == Work::Idle
+            && !self.app_tools.busy()
+            && !self.app_tools.has_confirmation()
+            && !self.confirm_reset_settings
+            && !self.confirm_delete
+            && !self.confirm_optimize
+            && !self.confirm_drivers
+            && !self.confirm_backup
+            && !self.confirm_bulk
+            && !self.confirm_old
+            && self.confirm_vendor_install.is_none();
+        self.updater.poll(
+            ctx,
+            self.prefs.auto_updates && std::env::args().nth(1).is_none(),
+            can_restart,
+        );
         if self.work != Work::Idle || self.app_tools.busy() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if ctx.input(|i| i.viewport().close_requested()) {
