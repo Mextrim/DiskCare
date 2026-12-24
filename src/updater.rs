@@ -30,7 +30,38 @@ fn error() -> String {
     std::io::Error::last_os_error().to_string()
 }
 
-fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
+#[derive(Debug)]
+enum RequestError {
+    Status(u32),
+    Other(String),
+}
+impl From<String> for RequestError {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
+impl From<&str> for RequestError {
+    fn from(message: &str) -> Self {
+        Self::Other(message.into())
+    }
+}
+impl From<RequestError> for String {
+    fn from(error: RequestError) -> Self {
+        match error {
+            RequestError::Status(404) => {
+                "GitHub вернул HTTP 404. Проверьте доступность публичного репозитория и релиза."
+                    .into()
+            }
+            RequestError::Status(403 | 429) => {
+                "GitHub ограничил запросы. Повторите проверку позже.".into()
+            }
+            RequestError::Status(status) => format!("GitHub ответил HTTP {status}."),
+            RequestError::Other(message) => message,
+        }
+    }
+}
+
+fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, RequestError> {
     unsafe {
         let session = WinHttpOpen(
             disks::wide(concat!("DiskCare/", env!("CARGO_PKG_VERSION"))).as_ptr(),
@@ -40,13 +71,13 @@ fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
             0,
         );
         if session.is_null() {
-            return Err(error());
+            return Err(error().into());
         }
         let session = Handle(session);
         WinHttpSetTimeouts(session.0, 15000, 15000, 30000, 60000);
         let conn = WinHttpConnect(session.0, disks::wide(host).as_ptr(), 443, 0);
         if conn.is_null() {
-            return Err(error());
+            return Err(error().into());
         }
         let conn = Handle(conn);
         let request = WinHttpOpenRequest(
@@ -59,7 +90,7 @@ fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
             WINHTTP_FLAG_SECURE,
         );
         if request.is_null() {
-            return Err(error());
+            return Err(error().into());
         }
         let request = Handle(request);
         let policy = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
@@ -72,7 +103,7 @@ fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
             || WinHttpSendRequest(request.0, ptr::null(), 0, ptr::null(), 0, 0, 0) == 0
             || WinHttpReceiveResponse(request.0, ptr::null_mut()) == 0
         {
-            return Err(error());
+            return Err(error().into());
         }
         let mut status = 0u32;
         let mut len = std::mem::size_of::<u32>() as u32;
@@ -85,10 +116,10 @@ fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
             ptr::null_mut(),
         ) == 0
         {
-            return Err(error());
+            return Err(error().into());
         }
         if status != 200 {
-            return Err(format!("GitHub ответил HTTP {status}."));
+            return Err(RequestError::Status(status));
         }
         let mut data = Vec::new();
         let mut buffer = [0u8; 16384];
@@ -101,7 +132,7 @@ fn get(host: &str, path: &str, limit: usize) -> Result<Vec<u8>, String> {
                 &mut read,
             ) == 0
             {
-                return Err(error());
+                return Err(error().into());
             }
             if read == 0 {
                 break;
@@ -181,15 +212,37 @@ fn parse_release(data: &[u8], current: &str) -> Result<Option<Release>, String> 
         size,
     }))
 }
+fn latest_with(
+    mut fetch: impl FnMut(&str) -> Result<Vec<u8>, RequestError>,
+    current: &str,
+) -> Result<Option<Release>, String> {
+    match fetch(&format!("/repos/{REPO}/releases/latest")) {
+        Ok(data) => parse_release(&data, current),
+        Err(RequestError::Status(404)) => {
+            // Some proxies cache a 404 for /latest. The release list is an independent endpoint.
+            let data = fetch(&format!("/repos/{REPO}/releases?per_page=30&page=1"))?;
+            let releases: Vec<serde_json::Value> =
+                serde_json::from_slice(&data).map_err(|e| e.to_string())?;
+            let latest = releases
+                .iter()
+                .filter(|r| r["draft"] == false && r["prerelease"] == false)
+                .filter_map(|r| {
+                    let tag = r["tag_name"].as_str()?.strip_prefix('v')?;
+                    Some((version(tag)?, r))
+                })
+                .max_by_key(|(v, _)| *v)
+                .map(|(_, r)| r)
+                .ok_or("Публичный стабильный релиз DiskCare не найден.")?;
+            parse_release(
+                &serde_json::to_vec(latest).map_err(|e| e.to_string())?,
+                current,
+            )
+        }
+        Err(e) => Err(e.into()),
+    }
+}
 fn check() -> Result<Option<Release>, String> {
-    parse_release(
-        &get(
-            "api.github.com",
-            &format!("/repos/{REPO}/releases/latest"),
-            2 * 1024 * 1024,
-        )?,
-        VERSION,
-    )
+    latest_with(|path| get("api.github.com", path, 2 * 1024 * 1024), VERSION)
 }
 fn download(release: &Release) -> Result<PathBuf, String> {
     let data = get(
@@ -488,6 +541,45 @@ mod tests {
             "assets":[{"name":"DiskCare.exe","browser_download_url":"https://evil.example/DiskCare.exe",
             "digest":format!("sha256:{}", hash(b"x")), "size":4096}]});
         assert!(parse_release(json.to_string().as_bytes(), VERSION).is_err());
+    }
+    #[test]
+    fn falls_back_to_published_releases_on_404() {
+        let releases = serde_json::json!([
+            {"tag_name":"v99.0.0","draft":true,"prerelease":false},
+            {"tag_name":"v3.0.0","draft":false,"prerelease":false,
+             "assets":[{"name":"DiskCare.exe",
+             "browser_download_url":"https://github.com/Mextrim/DiskCare/releases/download/v3.0.0/DiskCare.exe",
+             "digest":format!("sha256:{}", hash(b"test")),"size":4096}]}
+        ]);
+        let mut calls = 0;
+        let result = latest_with(
+            |path| {
+                calls += 1;
+                if path.ends_with("/latest") {
+                    Err(RequestError::Status(404))
+                } else {
+                    Ok(serde_json::to_vec(&releases).unwrap())
+                }
+            },
+            "2.29.1",
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(calls, 2);
+        assert_eq!(result.version, "3.0.0");
+    }
+    #[test]
+    fn does_not_hide_other_http_errors() {
+        let mut calls = 0;
+        assert!(latest_with(
+            |_| {
+                calls += 1;
+                Err(RequestError::Status(403))
+            },
+            VERSION,
+        )
+        .is_err());
+        assert_eq!(calls, 1);
     }
     #[test]
     #[ignore = "Downloads the latest GitHub release to LOCALAPPDATA"]
