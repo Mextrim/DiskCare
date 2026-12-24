@@ -66,6 +66,7 @@ pub fn paint(p: &egui::Painter, rect: Rect, kind: usize, color: Color32) {
 
 pub fn theme_glyph(theme: theme::Theme) -> (char, &'static str) {
     match theme {
+        theme::Theme::CurseForge => ('\u{f121}', SOLID),
         theme::Theme::SteamFrost => ('\u{f2dc}', SOLID),
         theme::Theme::Americas => ('\u{f302}', SOLID),
         theme::Theme::Dota => ('\u{f06d}', SOLID),

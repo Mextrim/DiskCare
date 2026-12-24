@@ -6,6 +6,7 @@ mod chrome;
 mod cleaner;
 mod config_file;
 mod crash_report;
+mod curseforge_ui;
 mod disks;
 mod driver_backup;
 mod driver_tools_ui;
@@ -174,6 +175,9 @@ struct App {
     launcher_hero_loaded: bool,
     steam_hero: Option<egui::TextureHandle>,
     steam_hero_loaded: bool,
+    curseforge_hero: Option<egui::TextureHandle>,
+    curseforge_hero_loaded: bool,
+    curseforge_query: String,
     tab: Tab,
     prefs: settings::Preferences,
     settings_section: settings_ui::Section,
@@ -682,6 +686,9 @@ impl App {
             launcher_hero_loaded: false,
             steam_hero: None,
             steam_hero_loaded: false,
+            curseforge_hero: None,
+            curseforge_hero_loaded: false,
+            curseforge_query: String::new(),
             tab: if mode == "--admin-old-windows" {
                 Tab::Cleanup
             } else if mode == "--admin-drivers" {
@@ -1564,6 +1571,10 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
+        if theme::current() == theme::Theme::CurseForge {
+            curseforge_ui::overview(self, ui);
+            return;
+        }
         if theme::current() == theme::Theme::SteamFrost {
             steam_ui::overview(self, ui);
             return;
@@ -2100,7 +2111,9 @@ impl eframe::App for App {
             self.brand.id(),
             self.work != Work::Idle || self.app_tools.busy(),
         );
-        if theme::current() == theme::Theme::SteamFrost {
+        if theme::current() == theme::Theme::CurseForge {
+            curseforge_ui::navigation(self, ctx);
+        } else if theme::current() == theme::Theme::SteamFrost {
             steam_ui::navigation(self, ctx);
         } else if theme::current().angular() && ctx.screen_rect().width() >= 960.0 {
             self.top_navigation(ctx);
