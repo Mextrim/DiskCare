@@ -67,6 +67,8 @@ pub enum Theme {
     SteamFrost,
     CurseForge,
     VkNight,
+    TelegramLight,
+    TelegramDark,
 }
 
 #[derive(Clone, Copy)]
@@ -90,7 +92,7 @@ const fn rgb(n: u32) -> Color32 {
 }
 
 impl Theme {
-    pub const ALL: [Self; 63] = [
+    pub const ALL: [Self; 65] = [
         Self::Studio,
         Self::Light,
         Self::Dark,
@@ -98,6 +100,8 @@ impl Theme {
         Self::SteamFrost,
         Self::CurseForge,
         Self::VkNight,
+        Self::TelegramLight,
+        Self::TelegramDark,
         Self::Dota,
         Self::Warcraft,
         Self::NeedForSpeed,
@@ -157,6 +161,8 @@ impl Theme {
     ];
     pub fn id(self) -> &'static str {
         match self {
+            Self::TelegramLight => "telegram-light",
+            Self::TelegramDark => "telegram-dark",
             Self::VkNight => "vk-night",
             Self::CurseForge => "curseforge",
             Self::SteamFrost => "steam-frost",
@@ -227,6 +233,8 @@ impl Theme {
     }
     pub fn name(self) -> &'static str {
         match self {
+            Self::TelegramLight => "Telegram · Светлая",
+            Self::TelegramDark => "Telegram · Тёмная",
             Self::VkNight => "ВКонтакте · Ночь",
             Self::CurseForge => "CurseForge",
             Self::SteamFrost => "Steam Frost",
@@ -294,6 +302,8 @@ impl Theme {
     }
     pub fn description(self) -> &'static str {
         match self {
+            Self::TelegramLight => "Светлые панели Telegram, голубые сообщения и зелёные обои",
+            Self::TelegramDark => "Тёмные панели Telegram, синие акценты и ночные обои",
             Self::VkNight => "Тёмные панели ВКонтакте, синие акценты и неоновая обложка",
             Self::CurseForge => "Тёмные списки, оранжевые акценты и фэнтезийная обложка",
             Self::SteamFrost => "Сине-угольный интерфейс и зимняя игровая обложка",
@@ -363,6 +373,7 @@ impl Theme {
         matches!(
             self,
             Self::Xp
+                | Self::TelegramLight
                 | Self::Light
                 | Self::Win98
                 | Self::Mac
@@ -383,6 +394,9 @@ impl Theme {
     }
     pub fn retro(self) -> bool {
         matches!(self, Self::Xp | Self::Win98 | Self::Win7)
+    }
+    pub fn telegram(self) -> bool {
+        matches!(self, Self::TelegramLight | Self::TelegramDark)
     }
     pub fn game_series(self) -> bool {
         matches!(
@@ -423,7 +437,12 @@ impl Theme {
     pub fn newly_added(self) -> bool {
         matches!(
             self,
-            Self::Americas | Self::SteamFrost | Self::CurseForge | Self::VkNight
+            Self::Americas
+                | Self::SteamFrost
+                | Self::CurseForge
+                | Self::VkNight
+                | Self::TelegramLight
+                | Self::TelegramDark
         ) || self.game_pack()
             || matches!(
                 self,
@@ -450,6 +469,7 @@ impl Theme {
     }
     pub fn radius(self) -> u8 {
         match self {
+            Self::TelegramLight | Self::TelegramDark => 12,
             Self::VkNight => 10,
             Self::CurseForge => 3,
             Self::SteamFrost => 6,
@@ -507,6 +527,14 @@ impl Theme {
     }
     pub fn palette(self) -> Palette {
         let colors: [u32; 12] = match self {
+            Self::TelegramLight => [
+                0xd7e8c8, 0xf6f7f8, 0xffffff, 0xd9dfe4, 0x18232d, 0x465563, 0x1267a3, 0xffffff,
+                0x1267a3, 0x67439a, 0x805000, 0xa92539,
+            ],
+            Self::TelegramDark => [
+                0x182633, 0x202e3a, 0x263746, 0x394b59, 0xf1f5f8, 0xb5c4d0, 0x75b9f4, 0x12283b,
+                0x75b9f4, 0xb8a5f2, 0xffc36e, 0xff8590,
+            ],
             Self::VkNight => [
                 0x171717, 0x202020, 0x252525, 0x3a3b3e, 0xf1f3f5, 0xb1b5bc, 0x529fff, 0x10243d,
                 0x80b8ff, 0xb4a0ff, 0xffc36e, 0xff8590,
@@ -871,7 +899,7 @@ mod tests {
     #[test]
     fn new_themes_have_distinct_palettes() {
         let new: Vec<_> = Theme::ALL.into_iter().filter(|t| t.newly_added()).collect();
-        assert_eq!(new.len(), 41);
+        assert_eq!(new.len(), 43);
         for (i, t) in new.iter().enumerate() {
             assert!(!new[..i].iter().any(|other| {
                 other.palette().bg == t.palette().bg && other.palette().accent == t.palette().accent

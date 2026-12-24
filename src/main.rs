@@ -24,6 +24,7 @@ mod settings_ui;
 mod space;
 mod space_ui;
 mod steam_ui;
+mod telegram_ui;
 mod theme;
 mod themes_ui;
 mod updater;
@@ -180,6 +181,8 @@ struct App {
     curseforge_hero_loaded: bool,
     curseforge_query: String,
     vk_query: String,
+    telegram_query: String,
+    telegram_menu: bool,
     tab: Tab,
     prefs: settings::Preferences,
     settings_section: settings_ui::Section,
@@ -264,7 +267,11 @@ fn style(ctx: &egui::Context, prefs: &settings::Preferences) {
     s.visuals.warn_fg_color = c_warn();
     s.visuals.error_fg_color = c_red();
     s.visuals.faint_bg_color = theme::mix(c_card(), c_bg(), 0.35);
-    s.visuals.extreme_bg_color = c_bg();
+    s.visuals.extreme_bg_color = if theme::current().telegram() {
+        c_card()
+    } else {
+        c_bg()
+    };
     s.visuals.code_bg_color = c_card();
     s.visuals.widgets.noninteractive.bg_fill = c_card();
     s.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, c_border());
@@ -692,6 +699,8 @@ impl App {
             curseforge_hero_loaded: false,
             curseforge_query: String::new(),
             vk_query: String::new(),
+            telegram_query: String::new(),
+            telegram_menu: false,
             tab: if mode == "--admin-old-windows" {
                 Tab::Cleanup
             } else if mode == "--admin-drivers" {
@@ -1574,6 +1583,10 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
+        if theme::current().telegram() {
+            telegram_ui::overview(self, ui);
+            return;
+        }
         if theme::current() == theme::Theme::VkNight {
             vk_ui::overview(self, ui);
             return;
@@ -2118,7 +2131,9 @@ impl eframe::App for App {
             self.brand.id(),
             self.work != Work::Idle || self.app_tools.busy(),
         );
-        if theme::current() == theme::Theme::VkNight {
+        if theme::current().telegram() {
+            telegram_ui::navigation(self, ctx);
+        } else if theme::current() == theme::Theme::VkNight {
             vk_ui::navigation(self, ctx);
         } else if theme::current() == theme::Theme::CurseForge {
             curseforge_ui::navigation(self, ctx);
@@ -2129,9 +2144,17 @@ impl eframe::App for App {
         } else {
             self.sidebar(ctx);
         }
+        let telegram = theme::current().telegram();
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(c_bg()).inner_margin(26))
+            .frame(
+                egui::Frame::new()
+                    .fill(c_bg())
+                    .inner_margin(if telegram { 18 } else { 26 }),
+            )
             .show(ctx, |ui| {
+                if telegram {
+                    telegram_ui::wallpaper(ui.painter(), ui.max_rect());
+                }
                 scrollbar::show(ui, self.tab, |ui| match self.tab {
                     Tab::Overview => self.overview(ui),
                     Tab::Cleanup => self.cleanup(ui),
@@ -2150,9 +2173,13 @@ impl eframe::App for App {
         self.vendor_install_dialog(ctx);
         self.old_windows_dialog(ctx);
         self.settings_dialog(ctx);
+        if telegram && self.telegram_menu {
+            telegram_ui::menu(self, ctx);
+        }
         chrome::resize_edges(ctx);
         let can_restart = self.work == Work::Idle
             && !self.app_tools.busy()
+            && !self.telegram_menu
             && !self.app_tools.has_confirmation()
             && !self.confirm_reset_settings
             && !self.confirm_delete

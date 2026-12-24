@@ -48,6 +48,45 @@ impl Filter {
 
 fn preview(p: &egui::Painter, r: Rect, theme: Theme) {
     let c = theme.palette();
+    if theme.telegram() {
+        p.rect_filled(r, 4, c.bg);
+        let side = Rect::from_min_max(r.min, Pos2::new(r.left() + r.width() * 0.30, r.bottom()));
+        p.rect_filled(side, 3, c.nav);
+        for i in 0..4 {
+            let y = side.top() + 6.0 + i as f32 * 8.0;
+            p.circle_filled(
+                Pos2::new(side.left() + 6.0, y),
+                2.4,
+                if i == 0 { c.accent } else { c.border },
+            );
+            p.line_segment(
+                [
+                    Pos2::new(side.left() + 12.0, y),
+                    Pos2::new(side.right() - 3.0, y),
+                ],
+                Stroke::new(1.5_f32, c.muted),
+            );
+        }
+        for i in 0..3 {
+            let bubble = Rect::from_min_size(
+                Pos2::new(
+                    side.right() + 7.0 + if i == 1 { r.width() * 0.13 } else { 0.0 },
+                    r.top() + 5.0 + i as f32 * 15.0,
+                ),
+                egui::vec2(r.width() * 0.44, 11.0),
+            );
+            p.rect_filled(
+                bubble,
+                4,
+                if i == 1 {
+                    theme::mix(c.card, c.accent, 0.20)
+                } else {
+                    c.card
+                },
+            );
+        }
+        return;
+    }
     if theme == Theme::VkNight {
         p.rect_filled(r, 4, c.bg);
         p.rect_filled(
