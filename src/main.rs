@@ -28,6 +28,7 @@ mod steam_ui;
 mod telegram_ui;
 mod theme;
 mod themes_ui;
+mod ui_events;
 mod updater;
 mod vendor_packages;
 mod vendors;
@@ -205,7 +206,7 @@ struct App {
     progress: String,
     stats: Option<(char, disks::Stats)>,
     logs: Vec<Log>,
-    tx: Sender<Event>,
+    tx: ui_events::Sender<Event>,
     rx: Receiver<Event>,
     cancel: Arc<AtomicBool>,
     confirm_delete: bool,
@@ -683,7 +684,7 @@ impl App {
         let brand = cc
             .egui_ctx
             .load_texture("diskcare-brand", image, egui::TextureOptions::LINEAR);
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&cc.egui_ctx);
         let t = tx.clone();
         thread::spawn(move || {
             let _ = t.send(Event::Drives(disks::list()));
@@ -719,8 +720,8 @@ impl App {
             theme_filter: themes_ui::Filter::default(),
             theme_query: String::new(),
             theme_save_error: None,
-            updater: updater::Updater::default(),
-            app_tools: app_tools::Tools::default(),
+            updater: updater::Updater::new(&cc.egui_ctx),
+            app_tools: app_tools::Tools::new(&cc.egui_ctx),
             confirm_reset_settings: false,
             work: Work::Idle,
             drives: vec![],
@@ -797,8 +798,15 @@ impl App {
             self.logs.remove(0);
         }
     }
-    fn events(&mut self) {
-        while let Ok(event) = self.rx.try_recv() {
+    fn events(&mut self, ctx: &egui::Context) {
+        // Keep a burst of progress messages from monopolizing a frame.
+        for index in 0..256 {
+            let Ok(event) = self.rx.try_recv() else {
+                break;
+            };
+            if index == 255 {
+                ctx.request_repaint();
+            }
             match event {
                 Event::SpaceProgress(files, bytes) => {
                     self.space_note = format!("Проверено {files} файлов · {}", size(bytes));
@@ -2117,15 +2125,12 @@ impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
         self.app_tools.poll(ctx);
         let was_working = self.work != Work::Idle;
-        self.events();
+        self.events(ctx);
         if was_working && self.work == Work::Idle && self.prefs.open_log_after_work {
             self.tab = Tab::Activity;
         }
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::Comma)) {
             self.tab = Tab::Settings;
-        }
-        if self.work != Work::Idle || self.drive_loading {
-            ctx.request_repaint_after(Duration::from_millis(150));
         }
         chrome::titlebar(
             ctx,

@@ -278,6 +278,19 @@ impl App {
         if choice == theme::current() {
             return;
         }
+        // Release artwork belonging to the previous theme from GPU memory.
+        if choice != Theme::Americas {
+            self.launcher_hero = None;
+            self.launcher_hero_loaded = false;
+        }
+        if choice != Theme::SteamFrost {
+            self.steam_hero = None;
+            self.steam_hero_loaded = false;
+        }
+        if choice != Theme::CurseForge {
+            self.curseforge_hero = None;
+            self.curseforge_hero_loaded = false;
+        }
         theme::set(choice);
         style(ctx, &self.prefs);
         match theme::save(choice) {

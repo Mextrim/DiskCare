@@ -333,6 +333,7 @@ enum Section {
 }
 #[derive(Default)]
 pub(super) struct Tools {
+    context: egui::Context,
     inventory: Inventory,
     security: String,
     section: Section,
@@ -349,6 +350,13 @@ pub(super) struct Tools {
     pause_expiry: Option<std::time::Instant>,
 }
 impl Tools {
+    pub(super) fn new(context: &egui::Context) -> Self {
+        Self {
+            context: context.clone(),
+            ..Self::default()
+        }
+    }
+
     pub(super) fn busy(&self) -> bool {
         self.rx.is_some()
     }
@@ -359,7 +367,7 @@ impl Tools {
         if self.busy() {
             return;
         }
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&self.context);
         self.rx = Some(rx);
         self.started = true;
         self.note = "Чтение списка приложений…".into();
@@ -380,7 +388,7 @@ impl Tools {
         if self.busy() {
             return;
         }
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&self.context);
         self.rx = Some(rx);
         self.security = "Проверка…".into();
         thread::spawn(move || {
@@ -391,7 +399,7 @@ impl Tools {
         if self.busy() {
             return;
         }
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&self.context);
         self.rx = Some(rx);
         self.startup_note = "Чтение автозагрузки…".into();
         thread::spawn(move || {
@@ -402,7 +410,7 @@ impl Tools {
         if self.busy() {
             return;
         }
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&self.context);
         self.rx = Some(rx);
         self.startup_note = "Изменение автозагрузки…".into();
         thread::spawn(move || {
@@ -453,9 +461,7 @@ impl Tools {
                     self.rx = None;
                     self.note = "Фоновая операция завершилась с ошибкой.".into();
                 }
-                Err(mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(Duration::from_millis(150))
-                }
+                Err(mpsc::TryRecvError::Empty) => {}
             }
         }
         let now = std::time::Instant::now();
@@ -515,7 +521,7 @@ impl Tools {
             return;
         }
         if app.kind == "appx" && package_id(&app.id) && !protected_name(&app.name) {
-            let (tx, rx) = mpsc::channel();
+            let (tx, rx) = ui_events::channel(&self.context);
             self.rx = Some(rx);
             self.note = format!("Удаление · {}", app.name);
             thread::spawn(move || {

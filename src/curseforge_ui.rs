@@ -128,8 +128,8 @@ fn artwork(app: &mut App, ctx: &egui::Context) {
     if !app.curseforge_hero_loaded {
         app.curseforge_hero_loaded = true;
         app.curseforge_hero = image::load_from_memory_with_format(
-            include_bytes!("../assets/curseforge-realm.png"),
-            image::ImageFormat::Png,
+            include_bytes!("../assets/curseforge-realm.jpg"),
+            image::ImageFormat::Jpeg,
         )
         .ok()
         .map(|img| {

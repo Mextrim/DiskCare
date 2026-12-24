@@ -148,8 +148,8 @@ fn banner(app: &mut App, ui: &mut egui::Ui) {
     if !app.steam_hero_loaded {
         app.steam_hero_loaded = true;
         app.steam_hero = image::load_from_memory_with_format(
-            include_bytes!("../assets/steam-frost.png"),
-            image::ImageFormat::Png,
+            include_bytes!("../assets/steam-frost.jpg"),
+            image::ImageFormat::Jpeg,
         )
         .ok()
         .map(|img| {

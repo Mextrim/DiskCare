@@ -347,7 +347,7 @@ dependencies = [
 
 [[package]]
 name = "diskcare-studio"
-version = "2.39.0"
+version = "2.40.0"
 dependencies = [
  "ab_glyph",
  "eframe",
@@ -906,6 +906,8 @@ dependencies = [
  "num-traits",
  "png",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

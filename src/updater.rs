@@ -282,13 +282,21 @@ enum State {
 }
 #[derive(Default)]
 pub(super) struct Updater {
+    context: egui::Context,
     state: State,
     rx: Option<Receiver<ResultMessage>>,
     last_check: Option<Instant>,
 }
 impl Updater {
+    pub(super) fn new(context: &egui::Context) -> Self {
+        Self {
+            context: context.clone(),
+            ..Self::default()
+        }
+    }
+
     fn check(&mut self) {
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&self.context);
         self.rx = Some(rx);
         self.state = State::Busy("Проверка обновлений…");
         self.last_check = Some(Instant::now());
@@ -297,7 +305,7 @@ impl Updater {
         });
     }
     fn download(&mut self, release: Release) {
-        let (tx, rx) = mpsc::channel();
+        let (tx, rx) = ui_events::channel(&self.context);
         self.rx = Some(rx);
         self.state = State::Busy("Загрузка и проверка…");
         thread::spawn(move || {
@@ -323,9 +331,7 @@ impl Updater {
                     self.rx = None;
                     self.state = State::Error("Фоновая операция завершилась с ошибкой.".into());
                 }
-                Err(mpsc::TryRecvError::Empty) => {
-                    ctx.request_repaint_after(Duration::from_millis(150))
-                }
+                Err(mpsc::TryRecvError::Empty) => {}
             }
         }
         if !auto || matches!(self.state, State::Busy(_)) {

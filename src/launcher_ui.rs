@@ -16,8 +16,8 @@ fn hero(app: &mut App, ui: &mut egui::Ui) {
     if !app.launcher_hero_loaded {
         app.launcher_hero_loaded = true;
         app.launcher_hero = image::load_from_memory_with_format(
-            include_bytes!("../assets/americas-coast.png"),
-            image::ImageFormat::Png,
+            include_bytes!("../assets/americas-coast.jpg"),
+            image::ImageFormat::Jpeg,
         )
         .ok()
         .map(|img| {
