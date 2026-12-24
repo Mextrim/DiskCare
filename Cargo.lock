@@ -347,7 +347,7 @@ dependencies = [
 
 [[package]]
 name = "diskcare-studio"
-version = "2.38.0"
+version = "2.39.0"
 dependencies = [
  "ab_glyph",
  "eframe",
