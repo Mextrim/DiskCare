@@ -107,8 +107,9 @@ fn control(ui: &mut egui::Ui, r: Rect, kind: usize, maximized: bool, enabled: bo
     });
 }
 
-pub(super) fn titlebar(ctx: &egui::Context, brand: egui::TextureId, busy: bool) {
+pub(super) fn titlebar(ctx: &egui::Context, brand: egui::TextureId, busy: bool) -> bool {
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
+    let mut show_version = false;
     egui::TopBottomPanel::top("diskcare-titlebar")
         .exact_height(48.0)
         .show_separator_line(false)
@@ -176,10 +177,35 @@ pub(super) fn titlebar(ctx: &egui::Context, brand: egui::TextureId, busy: bool) 
             } else if response.drag_started() {
                 ctx.send_viewport_cmd(ViewportCommand::StartDrag);
             }
+            let version = Rect::from_min_size(
+                Pos2::new(r.left() + 128.0, r.center().y - 12.0),
+                egui::vec2(79.0, 24.0),
+            );
+            let version_response =
+                ui.interact(version, ui.id().with("app-version"), Sense::click());
+            let fill = if version_response.hovered() {
+                theme::mix(c_nav(), c_accent(), 0.24)
+            } else {
+                theme::mix(c_nav(), c_accent(), 0.12)
+            };
+            p.rect_filled(version, 8, fill);
+            p.text(
+                version.center(),
+                Align2::CENTER_CENTER,
+                concat!("v", env!("CARGO_PKG_VERSION")),
+                FontId::proportional(13.0),
+                theme::ensure_contrast(c_accent(), fill, c_text(), 4.5),
+            );
+            version_response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::WidgetType::Button, true, "Версия DiskCare")
+            });
+            show_version = version_response.clicked();
+            version_response.on_hover_text("Открыть сведения о версии");
             for (kind, rect) in controls.into_iter().enumerate() {
                 control(ui, rect, kind, maximized, kind != 2 || !busy);
             }
         });
+    show_version
 }
 
 pub(super) fn resize_edges(ctx: &egui::Context) {

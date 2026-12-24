@@ -2226,11 +2226,14 @@ impl eframe::App for App {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::CTRL, egui::Key::Comma)) {
             self.tab = Tab::Settings;
         }
-        chrome::titlebar(
+        if chrome::titlebar(
             ctx,
             self.brand.id(),
             self.work != Work::Idle || self.app_tools.busy(),
-        );
+        ) {
+            self.tab = Tab::Settings;
+            self.settings_section = settings_ui::Section::About;
+        }
         if theme::current() == theme::Theme::SteamClient {
             steam_client_ui::navigation(self, ctx);
         } else if theme::current().telegram() {

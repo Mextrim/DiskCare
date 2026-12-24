@@ -155,6 +155,10 @@ impl App {
                         concat!("Версия ", env!("CARGO_PKG_VERSION"), " · Windows x64"),
                     );
                     muted(ui, "Локальное приложение для обслуживания накопителей.");
+                    ui.hyperlink_to(
+                        "История версий DiskCare",
+                        "https://github.com/Mextrim/DiskCare/blob/main/docs/VERSION_HISTORY.md",
+                    );
                     ui.separator();
                     ui.label(RichText::new("Горячие клавиши").strong().color(c_text()));
                     muted(ui, "Ctrl + , — открыть настройки");
