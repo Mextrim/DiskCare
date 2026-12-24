@@ -102,7 +102,8 @@ pub(super) fn navigation(app: &mut App, ctx: &egui::Context) {
                         .hint_text("Найти раздел…")
                         .desired_width(180.0),
                 );
-                if !app.curseforge_query.is_empty() && ui.small_button("×").clicked() {
+                if !app.curseforge_query.is_empty() && icon_button(ui, 17, "Очистить поиск")
+                {
                     app.curseforge_query.clear();
                 }
             });
@@ -183,14 +184,15 @@ fn artwork(app: &mut App, ctx: &egui::Context) {
                 Pos2::new(r.left() + 16.0, r.bottom() - 43.0),
                 egui::vec2((r.width() - 32.0).max(0.0), 32.0),
             );
-            if ui
-                .put(
-                    button,
-                    egui::Button::new(RichText::new("Открыть очистку").color(c_dark()).strong())
-                        .fill(c_accent())
-                        .corner_radius(3),
-                )
-                .clicked()
+            if placed_button(
+                ui,
+                button,
+                "curseforge-cleanup",
+                egui::Button::new(RichText::new("Открыть очистку").color(c_dark()).strong())
+                    .fill(c_accent())
+                    .corner_radius(3),
+            )
+            .clicked()
             {
                 app.tab = Tab::Cleanup;
             }

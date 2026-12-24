@@ -47,7 +47,7 @@ fn nav_button(app: &mut App, ui: &mut egui::Ui, tab: Tab, label: &str, small: bo
         icon(tab),
         if selected { c_accent() } else { c_muted() },
     );
-    p.galley(
+    p.galley_with_override_text_color(
         Pos2::new(center.x + 13.0, r.center().y - galley.size().y * 0.5),
         galley,
         if selected { c_accent() } else { c_text() },
@@ -236,19 +236,20 @@ fn banner(app: &mut App, ui: &mut egui::Ui) {
         Pos2::new(left, r.top() + height * 0.70),
         egui::vec2(available.min(160.0), 38.0),
     );
-    if ui
-        .put(
-            button,
-            egui::Button::new(
-                RichText::new("Открыть очистку")
-                    .size(14.0)
-                    .strong()
-                    .color(c_dark()),
-            )
-            .fill(c_accent())
-            .corner_radius(8),
+    if placed_button(
+        ui,
+        button,
+        "steam-cleanup",
+        egui::Button::new(
+            RichText::new("Открыть очистку")
+                .size(14.0)
+                .strong()
+                .color(c_dark()),
         )
-        .clicked()
+        .fill(c_accent())
+        .corner_radius(8),
+    )
+    .clicked()
     {
         app.tab = Tab::Cleanup;
     }
@@ -257,14 +258,15 @@ fn banner(app: &mut App, ui: &mut egui::Ui) {
             Pos2::new(button.right() + 8.0, button.top()),
             egui::vec2(94.0, 38.0),
         );
-        if ui
-            .put(
-                button,
-                egui::Button::new(RichText::new("Диски").color(Color32::WHITE))
-                    .fill(Color32::from_rgb(39, 61, 83))
-                    .corner_radius(8),
-            )
-            .clicked()
+        if placed_button(
+            ui,
+            button,
+            "steam-disks",
+            egui::Button::new(RichText::new("Диски").color(Color32::WHITE))
+                .fill(Color32::from_rgb(39, 61, 83))
+                .corner_radius(8),
+        )
+        .clicked()
         {
             app.tab = Tab::Disks;
         }

@@ -837,6 +837,40 @@ pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     let c = |x: u8, y: u8| (x as f32 + (y as f32 - x as f32) * t.clamp(0.0, 1.0)).round() as u8;
     Color32::from_rgb(c(a.r(), b.r()), c(a.g(), b.g()), c(a.b(), b.b()))
 }
+fn luminance(c: Color32) -> f64 {
+    let linear = |v: u8| {
+        let x = f64::from(v) / 255.0;
+        if x <= 0.04045 {
+            x / 12.92
+        } else {
+            ((x + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
+}
+pub fn contrast(a: Color32, b: Color32) -> f64 {
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+pub fn ensure_contrast(fg: Color32, bg: Color32, preferred: Color32, minimum: f64) -> Color32 {
+    if contrast(fg, bg) >= minimum {
+        return fg;
+    }
+    let fallback = if contrast(preferred, bg) >= minimum {
+        preferred
+    } else if contrast(Color32::WHITE, bg) > contrast(Color32::BLACK, bg) {
+        Color32::WHITE
+    } else {
+        Color32::BLACK
+    };
+    for step in 1..=10 {
+        let candidate = mix(fg, fallback, step as f32 / 10.0);
+        if contrast(candidate, bg) >= minimum {
+            return candidate;
+        }
+    }
+    fallback
+}
 fn settings_path() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
@@ -908,6 +942,18 @@ mod tests {
             let p = t.palette();
             assert_ne!(p.text, p.bg);
             assert_ne!(p.dark, p.accent);
+        }
+    }
+    #[test]
+    fn interactive_colors_remain_readable_on_every_surface() {
+        for theme in Theme::ALL {
+            let p = theme.palette();
+            for bg in [p.bg, p.nav, p.card, p.accent, mix(p.card, p.accent, 0.22)] {
+                for fg in [p.text, p.muted, p.accent, p.dark] {
+                    let adjusted = ensure_contrast(fg, bg, p.text, 4.5);
+                    assert!(contrast(adjusted, bg) >= 4.5, "{}", theme.id());
+                }
+            }
         }
     }
     #[test]

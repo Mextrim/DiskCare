@@ -117,15 +117,7 @@ pub(super) fn navigation(app: &mut App, ctx: &egui::Context) {
         )
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if ui
-                    .add(
-                        egui::Button::new("☰")
-                            .frame(false)
-                            .min_size(egui::vec2(32.0, 32.0)),
-                    )
-                    .on_hover_text("Меню")
-                    .clicked()
-                {
+                if icon_button(ui, 23, "Меню") {
                     app.telegram_menu = true;
                 }
                 if !compact {
@@ -141,18 +133,28 @@ pub(super) fn navigation(app: &mut App, ctx: &egui::Context) {
                 .id_salt("telegram-sections")
                 .show(ui, |ui| {
                     let query = app.telegram_query.trim().to_lowercase();
+                    let mut matches = 0;
                     for (tab, label) in NAV_ITEMS {
                         if !compact && !query.is_empty() && !label.to_lowercase().contains(&query) {
                             continue;
                         }
+                        matches += 1;
                         let (r, response) = ui.allocate_exact_size(
                             egui::vec2(ui.available_width(), 55.0),
                             Sense::click(),
                         );
                         let selected = app.tab == tab;
                         let p = ui.painter();
-                        if selected || response.hovered() {
-                            p.rect_filled(r, 7, if selected { c_accent() } else { c_border() });
+                        if selected || response.hovered() || response.has_focus() {
+                            p.rect_filled(
+                                r,
+                                7,
+                                if selected {
+                                    c_accent()
+                                } else {
+                                    theme::mix(c_card(), c_accent(), 0.12)
+                                },
+                            );
                         }
                         let center = Pos2::new(
                             if compact {
@@ -162,20 +164,22 @@ pub(super) fn navigation(app: &mut App, ctx: &egui::Context) {
                             },
                             r.center().y,
                         );
-                        p.circle_filled(
-                            center,
-                            19.0,
-                            if selected {
-                                theme::mix(c_accent(), c_dark(), 0.20)
-                            } else {
-                                theme::mix(c_card(), c_accent(), 0.20)
-                            },
-                        );
+                        let badge = if selected {
+                            theme::mix(c_accent(), c_text(), 0.12)
+                        } else {
+                            theme::mix(c_card(), c_accent(), 0.15)
+                        };
+                        p.circle_filled(center, 19.0, badge);
                         fa_icons::paint(
                             p,
                             Rect::from_center_size(center, egui::vec2(17.0, 17.0)),
                             icon(tab),
-                            if selected { c_dark() } else { c_accent() },
+                            theme::ensure_contrast(
+                                if selected { c_dark() } else { c_accent() },
+                                badge,
+                                c_text(),
+                                3.0,
+                            ),
                         );
                         if !compact {
                             let fg = if selected { c_dark() } else { c_text() };
@@ -197,12 +201,26 @@ pub(super) fn navigation(app: &mut App, ctx: &egui::Context) {
                         response.widget_info(|| {
                             egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label)
                         });
+                        if response.has_focus() {
+                            p.rect_stroke(
+                                r.shrink(1.0),
+                                7,
+                                Stroke::new(1.5_f32, c_accent()),
+                                StrokeKind::Inside,
+                            );
+                        }
                         if response.clicked() {
                             app.tab = tab;
                             app.telegram_query.clear();
                         }
                         if compact {
                             response.on_hover_text(label);
+                        }
+                    }
+                    if matches == 0 {
+                        muted(ui, "Разделы не найдены.");
+                        if secondary(ui, "Очистить", true) {
+                            app.telegram_query.clear();
                         }
                     }
                 });
@@ -234,10 +252,48 @@ fn details(app: &mut App, ctx: &egui::Context) {
                         (Tab::Drivers, "Драйверы"),
                         (Tab::Settings, "Настройки"),
                     ] {
-                        if ui
-                            .add_sized([ui.available_width(), 32.0], egui::Button::new(label))
-                            .clicked()
-                        {
+                        let (r, response) = ui.allocate_exact_size(
+                            egui::vec2(ui.available_width(), 34.0),
+                            Sense::click(),
+                        );
+                        let p = ui.painter();
+                        p.rect_filled(
+                            r,
+                            7,
+                            if response.hovered() {
+                                theme::mix(c_card(), c_accent(), 0.12)
+                            } else {
+                                c_card()
+                            },
+                        );
+                        fa_icons::paint(
+                            p,
+                            Rect::from_center_size(
+                                Pos2::new(r.left() + 17.0, r.center().y),
+                                egui::vec2(16.0, 16.0),
+                            ),
+                            icon(tab),
+                            c_accent(),
+                        );
+                        p.text(
+                            Pos2::new(r.left() + 33.0, r.center().y),
+                            Align2::LEFT_CENTER,
+                            label,
+                            FontId::proportional(14.0),
+                            c_text(),
+                        );
+                        response.widget_info(|| {
+                            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label)
+                        });
+                        if response.has_focus() {
+                            p.rect_stroke(
+                                r,
+                                7,
+                                Stroke::new(1.5_f32, c_accent()),
+                                StrokeKind::Inside,
+                            );
+                        }
+                        if response.clicked() {
                             app.tab = tab;
                         }
                     }
@@ -310,9 +366,8 @@ pub(super) fn overview(app: &mut App, ui: &mut egui::Ui) {
         if matches!(tab, Tab::Overview | Tab::Settings) {
             continue;
         }
-        let w = ui.available_width().min(560.0);
-        let mut clicked = false;
-        egui::Frame::new()
+        let w = ui.available_width();
+        let card = egui::Frame::new()
             .fill(c_card())
             .corner_radius(12)
             .inner_margin(12)
@@ -332,14 +387,24 @@ pub(super) fn overview(app: &mut App, ui: &mut egui::Ui) {
                     });
                 });
                 ui.separator();
-                clicked = ui
-                    .add(
-                        egui::Button::new(RichText::new("Открыть раздел  ›").color(c_accent()))
-                            .frame(false),
-                    )
-                    .clicked();
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new("Открыть раздел").color(c_accent()));
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 16.0), Sense::hover());
+                    fa_icons::paint(ui.painter(), r, 18, c_accent());
+                });
             });
-        if clicked {
+        let response = card.response.interact(Sense::click());
+        response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, label));
+        if response.hovered() || response.has_focus() {
+            ui.painter().rect_stroke(
+                response.rect,
+                12,
+                Stroke::new(1.5_f32, c_accent()),
+                StrokeKind::Inside,
+            );
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if response.clicked() {
             app.tab = tab;
         }
         ui.add_space(9.0);

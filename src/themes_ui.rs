@@ -529,11 +529,10 @@ impl App {
                         ui.id().with(("theme-favorite", choice.id())),
                         Sense::click(),
                     );
-                    fa_icons::paint_glyph(
+                    fa_icons::star(
                         &p,
-                        star_rect.shrink(5.0),
-                        '\u{f005}',
-                        fa_icons::SOLID,
+                        star_rect.shrink(3.0),
+                        favorite,
                         if favorite {
                             c_warn()
                         } else if star.hovered() {

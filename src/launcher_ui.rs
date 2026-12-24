@@ -75,19 +75,20 @@ fn hero(app: &mut App, ui: &mut egui::Ui) {
         Pos2::new(r.left() + 20.0, bottom - 49.0),
         egui::vec2(166.0, 36.0),
     );
-    if ui
-        .put(
-            button,
-            egui::Button::new(
-                RichText::new("Открыть очистку")
-                    .size(14.0)
-                    .color(c_dark())
-                    .strong(),
-            )
-            .fill(c_accent())
-            .corner_radius(8),
+    if placed_button(
+        ui,
+        button,
+        "launcher-cleanup",
+        egui::Button::new(
+            RichText::new("Открыть очистку")
+                .size(14.0)
+                .color(c_dark())
+                .strong(),
         )
-        .clicked()
+        .fill(c_accent())
+        .corner_radius(8),
+    )
+    .clicked()
     {
         app.tab = Tab::Cleanup;
     }

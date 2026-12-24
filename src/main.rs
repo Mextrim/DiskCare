@@ -391,6 +391,53 @@ fn install_fonts(ctx: &egui::Context) {
 fn icon(p: &egui::Painter, rect: Rect, kind: usize, color: Color32) {
     fa_icons::paint(p, rect, kind, color);
 }
+// Place a control over artwork without moving the surrounding layout cursor.
+fn placed_button(
+    ui: &mut egui::Ui,
+    rect: Rect,
+    id: &str,
+    button: impl egui::Widget,
+) -> egui::Response {
+    let mut child = ui.new_child(
+        egui::UiBuilder::new()
+            .id_salt(("placed-button", id))
+            .max_rect(rect)
+            .layout(Layout::centered_and_justified(egui::Direction::TopDown)),
+    );
+    child.add(button)
+}
+fn icon_button(ui: &mut egui::Ui, kind: usize, label: &str) -> bool {
+    let enabled = ui.is_enabled();
+    let (r, response) = ui.allocate_exact_size(
+        egui::vec2(34.0, 34.0),
+        if enabled {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
+    );
+    if enabled && (response.hovered() || response.has_focus()) {
+        ui.painter()
+            .rect_filled(r, 7, theme::mix(c_nav(), c_accent(), 0.14));
+    }
+    if enabled && response.has_focus() {
+        ui.painter()
+            .rect_stroke(r, 7, Stroke::new(1.5_f32, c_accent()), StrokeKind::Inside);
+    }
+    fa_icons::paint(
+        ui.painter(),
+        r.shrink(8.0),
+        kind,
+        if enabled { c_text() } else { c_muted() },
+    );
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+    if enabled && response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let clicked = response.clicked();
+    response.on_hover_text(label);
+    clicked
+}
 fn logo(p: &egui::Painter, r: Rect, texture: egui::TextureId) {
     p.image(
         texture,
@@ -546,29 +593,39 @@ fn paint_fitted(p: &egui::Painter, pos: Pos2, text: &str, size: f32, color: Colo
     p.galley(pos, galley, color);
 }
 fn button_icon(text: &str) -> Option<usize> {
-    if text.starts_with("Проверить") || text.starts_with("Найти") || text == "Анализ"
-    {
-        Some(5)
-    } else if text.starts_with("Удалить") || text.starts_with("Очистить") {
-        Some(6)
-    } else if text.starts_with("Установить") {
-        Some(13)
-    } else if text.starts_with("Скачать") {
-        Some(7)
-    } else if text.starts_with("Оптимизировать") {
-        Some(12)
-    } else if text.starts_with("Переустановить") || text.starts_with("Обновить")
-    {
-        Some(8)
-    } else if text == "Светлая" {
-        Some(15)
-    } else if text == "Тёмная" {
-        Some(16)
-    } else if text.starts_with("Выбрать") {
-        Some(9)
-    } else {
-        None
-    }
+    let rules = [
+        ("Отменить", 17),
+        ("Отмена", 17),
+        ("Остановить", 21),
+        ("Снять выбор", 17),
+        ("Выбрать", 9),
+        ("Проверить", 5),
+        ("Найти", 5),
+        ("Анализ", 5),
+        ("Удалить", 6),
+        ("Очистить журнал", 6),
+        ("Очистить", 1),
+        ("Установить", 13),
+        ("Скачать", 7),
+        ("Только скачать", 7),
+        ("Оптимизировать", 12),
+        ("Переустановить", 8),
+        ("Обновить", 8),
+        ("Открыть папку", 19),
+        ("Открыть копию", 19),
+        ("Открыть", 18),
+        ("Запустить", 20),
+        ("Начать", 20),
+        ("Сохранить", 26),
+        ("Экспорт", 7),
+        ("Включить защиту", 27),
+        ("Светлая", 15),
+        ("Тёмная", 16),
+    ];
+    rules
+        .into_iter()
+        .find(|(prefix, _)| text.starts_with(prefix))
+        .map(|(_, icon)| icon)
 }
 fn action_button(ui: &mut egui::Ui, text: &str, enabled: bool, primary: bool) -> bool {
     let enabled = enabled && ui.is_enabled();
@@ -609,6 +666,8 @@ fn action_button(ui: &mut egui::Ui, text: &str, enabled: bool, primary: bool) ->
         } else {
             c_accent()
         }
+    } else if response.is_pointer_button_down_on() {
+        theme::mix(c_card(), c_accent(), 0.22)
     } else if response.hovered() {
         theme::mix(c_card(), c_accent(), 0.12)
     } else {
@@ -632,6 +691,18 @@ fn action_button(ui: &mut egui::Ui, text: &str, enabled: bool, primary: bool) ->
         p.rect_filled(r, radius, fill);
         p.rect_stroke(r, radius, stroke, StrokeKind::Inside);
     }
+    if enabled && response.has_focus() {
+        p.rect_stroke(
+            r.shrink(2.0),
+            radius,
+            Stroke::new(2.0_f32, c_blue()),
+            StrokeKind::Inside,
+        );
+    }
+    if enabled && response.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let color = theme::ensure_contrast(color, fill, c_text(), if enabled { 4.5 } else { 3.0 });
     let content_width = galley.size().x + icon_space;
     let x = r.center().x - content_width / 2.0;
     if let Some(kind) = kind {
@@ -646,7 +717,7 @@ fn action_button(ui: &mut egui::Ui, text: &str, enabled: bool, primary: bool) ->
             },
         );
     }
-    p.galley(
+    p.galley_with_override_text_color(
         Pos2::new(x + icon_space, r.center().y - galley.size().y / 2.0),
         galley,
         color,
@@ -1486,7 +1557,18 @@ impl App {
                                     7 => 13,
                                     _ => i,
                                 },
-                                if i == 6 { c_accent() } else { nav_color(i) },
+                                theme::ensure_contrast(
+                                    if selected { c_accent() } else { nav_color(i) },
+                                    if selected {
+                                        theme::mix(c_nav(), c_accent(), 0.18)
+                                    } else if response.hovered() {
+                                        c_card()
+                                    } else {
+                                        c_nav()
+                                    },
+                                    c_text(),
+                                    3.0,
+                                ),
                             );
                             if !narrow {
                                 ui.painter().text(
@@ -1592,7 +1674,7 @@ impl App {
                     7 => 13,
                     _ => i,
                 },
-                if i == 6 { c_accent() } else { nav_color(i) },
+                theme::ensure_contrast(nav_color(i), c_bg(), c_text(), 3.0),
             );
             ui.label(heading(title, 32.0));
         });
@@ -2262,10 +2344,40 @@ fn main() -> eframe::Result<()> {
 mod navigation_tests {
     use super::*;
     #[test]
+    fn artwork_buttons_do_not_move_the_page_cursor() {
+        let context = egui::Context::default();
+        let _ = context.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let (banner, _) = ui.allocate_exact_size(egui::vec2(300.0, 200.0), Sense::hover());
+                let button = Rect::from_min_size(
+                    banner.min + egui::vec2(10.0, 100.0),
+                    egui::vec2(100.0, 30.0),
+                );
+                let _ = placed_button(ui, button, "test", egui::Button::new("Открыть"));
+                let (next, _) = ui.allocate_exact_size(egui::vec2(100.0, 20.0), Sense::hover());
+                assert!(next.top() >= banner.bottom());
+            });
+        });
+    }
+    #[test]
     fn every_navigation_item_has_a_color() {
         for i in 0..NAV_ITEMS.len() {
             assert_ne!(nav_color(i).a(), 0);
         }
         assert_ne!(nav_color(usize::MAX).a(), 0);
+    }
+    #[test]
+    fn action_icons_match_their_actions() {
+        for (label, expected) in [
+            ("Очистить", 1),
+            ("Удалить", 6),
+            ("Остановить", 21),
+            ("Выбрать всё", 9),
+            ("Снять выбор", 17),
+            ("Скачать выбранные", 7),
+        ] {
+            assert_eq!(button_icon(label), Some(expected));
+            assert!(fa_icons::glyph(expected).is_some());
+        }
     }
 }

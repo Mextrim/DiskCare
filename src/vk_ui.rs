@@ -108,7 +108,7 @@ pub(super) fn navigation(app: &mut App, ctx: &egui::Context) {
                         .hint_text("Найти раздел…")
                         .desired_width(200.0),
                 );
-                if !app.vk_query.is_empty() && ui.small_button("×").clicked() {
+                if !app.vk_query.is_empty() && icon_button(ui, 17, "Очистить поиск") {
                     app.vk_query.clear();
                 }
             });
@@ -242,9 +242,13 @@ fn profile(app: &mut App, ui: &mut egui::Ui) {
             Pos2::new(bar.right() - 140.0, bar.top() + 22.0),
             egui::vec2(126.0, 34.0),
         );
-        if ui
-            .put(button, egui::Button::new("Настройки").corner_radius(7))
-            .clicked()
+        if placed_button(
+            ui,
+            button,
+            "vk-settings",
+            egui::Button::new("Настройки").corner_radius(7),
+        )
+        .clicked()
         {
             app.tab = Tab::Settings;
         }
