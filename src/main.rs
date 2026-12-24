@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod app_tools;
 mod appearance;
 mod chrome;
 mod cleaner;
@@ -65,8 +66,9 @@ enum Tab {
     Activity,
     Space,
     Settings,
+    Applications,
 }
-const NAV_ITEMS: [(Tab, &str); 7] = [
+const NAV_ITEMS: [(Tab, &str); 8] = [
     (Tab::Overview, "Обзор"),
     (Tab::Cleanup, "Очистка"),
     (Tab::Disks, "Дефрагментация"),
@@ -74,6 +76,7 @@ const NAV_ITEMS: [(Tab, &str); 7] = [
     (Tab::Activity, "Журнал"),
     (Tab::Space, "Анализ места"),
     (Tab::Settings, "Настройки"),
+    (Tab::Applications, "Приложения"),
 ];
 impl From<settings::StartPage> for Tab {
     fn from(page: settings::StartPage) -> Self {
@@ -171,6 +174,7 @@ struct App {
     theme_query: String,
     theme_save_error: Option<String>,
     updater: updater::Updater,
+    app_tools: app_tools::Tools,
     confirm_reset_settings: bool,
     work: Work,
     drives: Vec<disks::Drive>,
@@ -380,6 +384,7 @@ fn nav_color(i: usize) -> Color32 {
         c_violet(),
         c_warn(),
         c_accent(),
+        c_violet(),
     ][i]
 }
 fn paint_section_icon(p: &egui::Painter, r: Rect, kind: usize, color: Color32) {
@@ -682,6 +687,7 @@ impl App {
             theme_query: String::new(),
             theme_save_error: None,
             updater: updater::Updater::default(),
+            app_tools: app_tools::Tools::default(),
             confirm_reset_settings: false,
             work: Work::Idle,
             drives: vec![],
@@ -1434,6 +1440,7 @@ impl App {
                                 match i {
                                     5 => 10,
                                     6 => 14,
+                                    7 => 13,
                                     _ => i,
                                 },
                                 if i == 6 { c_accent() } else { nav_color(i) },
@@ -1524,6 +1531,7 @@ impl App {
                 Tab::Activity => 4,
                 Tab::Space => 5,
                 Tab::Settings => 6,
+                Tab::Applications => 7,
             };
             let (r, _) = ui.allocate_exact_size(egui::vec2(38.0, 38.0), Sense::hover());
             paint_section_icon(
@@ -1532,6 +1540,7 @@ impl App {
                 match i {
                     5 => 10,
                     6 => 14,
+                    7 => 13,
                     _ => i,
                 },
                 if i == 6 { c_accent() } else { nav_color(i) },
@@ -2053,6 +2062,7 @@ impl App {
 
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
+        self.app_tools.poll(ctx);
         self.updater.poll(
             ctx,
             self.prefs.auto_updates && std::env::args().nth(1).is_none(),
@@ -2068,7 +2078,11 @@ impl eframe::App for App {
         if self.work != Work::Idle || self.drive_loading {
             ctx.request_repaint_after(Duration::from_millis(150));
         }
-        chrome::titlebar(ctx, self.brand.id(), self.work != Work::Idle);
+        chrome::titlebar(
+            ctx,
+            self.brand.id(),
+            self.work != Work::Idle || self.app_tools.busy(),
+        );
         if theme::current().angular() && ctx.screen_rect().width() >= 960.0 {
             self.top_navigation(ctx);
         } else {
@@ -2085,6 +2099,7 @@ impl eframe::App for App {
                     Tab::Activity => self.activity(ui),
                     Tab::Space => self.space_page(ui),
                     Tab::Settings => self.settings_page(ui, ctx),
+                    Tab::Applications => self.app_tools.page(ui, ctx),
                 });
             });
         self.dialogs(ctx);
@@ -2095,7 +2110,7 @@ impl eframe::App for App {
         self.old_windows_dialog(ctx);
         self.settings_dialog(ctx);
         chrome::resize_edges(ctx);
-        if self.work != Work::Idle {
+        if self.work != Work::Idle || self.app_tools.busy() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if ctx.input(|i| i.viewport().close_requested()) {
                 self.log("Дождитесь завершения операции или остановите её.", c_warn());
@@ -2105,6 +2120,9 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result<()> {
+    if app_tools::handle_admin_mode() {
+        return Ok(());
+    }
     if updater::handle_update_mode() {
         return Ok(());
     }

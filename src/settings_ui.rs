@@ -145,7 +145,8 @@ impl App {
                 });
             }
             Section::About => {
-                self.updater.ui(ui, ctx, self.work == Work::Idle);
+                self.updater
+                    .ui(ui, ctx, self.work == Work::Idle && !self.app_tools.busy());
                 ui.add_space(12.0);
                 panel(ui, |ui| {
                     ui.label(heading("DiskCare", 26.0));
