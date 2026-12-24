@@ -158,12 +158,22 @@ fn banner(app: &mut App, ui: &mut egui::Ui) {
         }
     }
     if width >= 640.0 {
-        let center = Pos2::new(r.left() + width * 0.76, r.top() + height * 0.38);
+        let center = Pos2::new(r.left() + width * 0.75, r.top() + height * 0.38);
+        let title = "DiskCare 2026-2027 Winter";
+        let title_width = p
+            .layout_no_wrap(
+                title.into(),
+                FontId::new(34.0, egui::FontFamily::Name("studio-bold".into())),
+                c_text(),
+            )
+            .size()
+            .x;
+        let title_size = (34.0 * (width * 0.48 - 12.0) / title_width).min(34.0);
         outlined(
             &p,
             center - egui::vec2(0.0, 21.0),
-            "Зимний центр",
-            34.0,
+            title,
+            title_size,
             Color32::from_rgb(87, 48, 113),
         );
         outlined(
