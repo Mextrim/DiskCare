@@ -48,6 +48,40 @@ impl Filter {
 
 fn preview(p: &egui::Painter, r: Rect, theme: Theme) {
     let c = theme.palette();
+    if theme == Theme::VkNight {
+        p.rect_filled(r, 4, c.bg);
+        p.rect_filled(
+            Rect::from_min_size(r.min, egui::vec2(r.width(), 12.0)),
+            2,
+            c.nav,
+        );
+        let side = Rect::from_min_max(
+            r.min + egui::vec2(0.0, 12.0),
+            Pos2::new(r.left() + r.width() * 0.23, r.bottom()),
+        );
+        p.rect_filled(side, 0, c.nav);
+        for i in 0..4 {
+            p.rect_filled(
+                Rect::from_min_size(
+                    side.min + egui::vec2(4.0, 4.0 + i as f32 * 7.0),
+                    egui::vec2(side.width() * 0.65, 2.0),
+                ),
+                1,
+                if i == 0 { c.accent } else { c.border },
+            );
+        }
+        let cover = Rect::from_min_max(
+            Pos2::new(side.right() + 4.0, r.top() + 16.0),
+            r.max - egui::vec2(4.0, r.height() * 0.35),
+        );
+        vk_ui::cover(p, cover);
+        p.rect_filled(
+            Rect::from_min_max(cover.left_bottom(), r.max - egui::vec2(4.0, 3.0)),
+            2,
+            c.card,
+        );
+        return;
+    }
     if theme.angular() {
         p.rect_filled(r, 2, c.bg);
         p.rect_filled(

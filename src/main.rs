@@ -30,6 +30,7 @@ mod updater;
 mod vendor_packages;
 mod vendors;
 mod vendors_ui;
+mod vk_ui;
 mod vodka_ui;
 
 use eframe::egui::{
@@ -178,6 +179,7 @@ struct App {
     curseforge_hero: Option<egui::TextureHandle>,
     curseforge_hero_loaded: bool,
     curseforge_query: String,
+    vk_query: String,
     tab: Tab,
     prefs: settings::Preferences,
     settings_section: settings_ui::Section,
@@ -689,6 +691,7 @@ impl App {
             curseforge_hero: None,
             curseforge_hero_loaded: false,
             curseforge_query: String::new(),
+            vk_query: String::new(),
             tab: if mode == "--admin-old-windows" {
                 Tab::Cleanup
             } else if mode == "--admin-drivers" {
@@ -1571,6 +1574,10 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
+        if theme::current() == theme::Theme::VkNight {
+            vk_ui::overview(self, ui);
+            return;
+        }
         if theme::current() == theme::Theme::CurseForge {
             curseforge_ui::overview(self, ui);
             return;
@@ -2111,7 +2118,9 @@ impl eframe::App for App {
             self.brand.id(),
             self.work != Work::Idle || self.app_tools.busy(),
         );
-        if theme::current() == theme::Theme::CurseForge {
+        if theme::current() == theme::Theme::VkNight {
+            vk_ui::navigation(self, ctx);
+        } else if theme::current() == theme::Theme::CurseForge {
             curseforge_ui::navigation(self, ctx);
         } else if theme::current() == theme::Theme::SteamFrost {
             steam_ui::navigation(self, ctx);
