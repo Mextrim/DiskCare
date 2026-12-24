@@ -5,6 +5,7 @@ mod appearance;
 mod chrome;
 mod cleaner;
 mod config_file;
+mod crash_report;
 mod disks;
 mod driver_backup;
 mod driver_tools_ui;
@@ -12,6 +13,7 @@ mod drivers;
 mod drivers_ui;
 mod fa_icons;
 mod game_ui;
+mod launcher_ui;
 mod old_windows;
 mod old_windows_ui;
 mod os_controls;
@@ -167,6 +169,8 @@ impl LogTone {
 
 struct App {
     brand: egui::TextureHandle,
+    launcher_hero: Option<egui::TextureHandle>,
+    launcher_hero_loaded: bool,
     tab: Tab,
     prefs: settings::Preferences,
     settings_section: settings_ui::Section,
@@ -377,7 +381,7 @@ fn logo(p: &egui::Painter, r: Rect, texture: egui::TextureId) {
     );
 }
 fn nav_color(i: usize) -> Color32 {
-    [
+    let colors: [Color32; NAV_ITEMS.len()] = [
         c_blue(),
         c_accent(),
         theme::mix(c_blue(), c_text(), 0.18),
@@ -385,7 +389,9 @@ fn nav_color(i: usize) -> Color32 {
         c_warn(),
         c_accent(),
         c_violet(),
-    ][i]
+        c_blue(),
+    ];
+    colors.get(i).copied().unwrap_or_else(c_accent)
 }
 fn paint_section_icon(p: &egui::Painter, r: Rect, kind: usize, color: Color32) {
     icon(
@@ -669,6 +675,8 @@ impl App {
         let mode = std::env::args().nth(1).unwrap_or_default();
         let mut app = Self {
             brand,
+            launcher_hero: None,
+            launcher_hero_loaded: false,
             tab: if mode == "--admin-old-windows" {
                 Tab::Cleanup
             } else if mode == "--admin-drivers" {
@@ -1551,6 +1559,10 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
+        if theme::current() == theme::Theme::Americas {
+            launcher_ui::overview(self, ui);
+            return;
+        }
         self.header(
             ui,
             "Центр управления",
@@ -2120,6 +2132,7 @@ impl eframe::App for App {
 }
 
 fn main() -> eframe::Result<()> {
+    crash_report::install();
     if app_tools::handle_admin_mode() {
         return Ok(());
     }
@@ -2139,9 +2152,25 @@ fn main() -> eframe::Result<()> {
             .with_min_inner_size([860.0, 620.0]),
         ..Default::default()
     };
-    eframe::run_native(
+    let result = eframe::run_native(
         "DiskCare",
         options,
         Box::new(|cc| Ok(Box::new(App::new(cc)))),
-    )
+    );
+    if let Err(e) = &result {
+        crash_report::report(&e.to_string(), true);
+    }
+    result
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::*;
+    #[test]
+    fn every_navigation_item_has_a_color() {
+        for i in 0..NAV_ITEMS.len() {
+            assert_ne!(nav_color(i).a(), 0);
+        }
+        assert_ne!(nav_color(usize::MAX).a(), 0);
+    }
 }
