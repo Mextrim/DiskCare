@@ -14,7 +14,7 @@
 
 [**⬇ Скачать DiskCare.exe**](https://github.com/Mextrim/DiskCare/releases/latest) · [Возможности](#возможности) · [Галерея](#галерея) · [Сборка](#сборка)
 
-![DiskCare в зимней теме](docs/media/hero.png)
+![DiskCare в оригинальной тёмной теме](docs/media/hero.png)
 
 </div>
 
@@ -28,7 +28,7 @@
 | 🧩 **Драйверы** | Поиск доступных обновлений через Windows Update и поддерживаемые источники производителей, скачивание и установка выбранных пакетов. Резервное копирование доступных установленных драйверов. |
 | 📦 **Приложения** | Просмотр и удаление поддерживаемых приложений. Отключение и восстановление записей автозагрузки. |
 | 🛡️ **Защита** | Просмотр состояния Microsoft Defender и временная пауза защиты при наличии необходимых прав и разрешений Windows. |
-| 🎨 **Оформление** | 66 тем, игровые и ретро-стили, светлые и тёмные варианты, масштаб интерфейса и настройка анимации. |
+| 🎨 **Оформление** | Девять тем — тёмная и светлая DiskCare, OLED Black, Windows XP, Windows 98, Windows 7, Windows 10, GTA 6 и VODKA Orange. Настройка масштаба и анимации. |
 | 📝 **Журнал** | История операций и результаты выполненных действий. |
 
 ## Галерея
@@ -41,6 +41,11 @@
 <summary>Открыть скриншоты интерфейса</summary>
 <br>
 <p>
+  <img src="docs/media/diskcare-dark.png" alt="DiskCare тёмная" width="49%">
+  <img src="docs/media/diskcare-light.png" alt="DiskCare светлая" width="49%">
+</p>
+<p><img src="docs/media/oled.png" alt="OLED Black" width="98%"></p>
+<p>
   <img src="docs/media/overview.png" alt="Центр управления" width="49%">
   <img src="docs/media/cleanup.png" alt="Категории очистки" width="49%">
 </p>
@@ -49,10 +54,10 @@
   <img src="docs/media/drivers.png" alt="Поиск драйверов" width="49%">
 </p>
 <p>
-  <img src="docs/media/settings.png" alt="Настройки интерфейса" width="49%">
-  <img src="docs/media/telegram.png" alt="Светлая тема Telegram" width="49%">
+  <img src="docs/media/settings.png" alt="Настройки VODKA Orange" width="49%">
+  <img src="docs/media/vodka.png" alt="Тема VODKA Orange" width="49%">
 </p>
-<p><img src="docs/media/winter.png" alt="Зимняя тема" width="98%"></p>
+<p><img src="docs/media/gta.png" alt="Тема GTA 6" width="98%"></p>
 </details>
 
 Скриншоты сняты с интерфейса приложения. Анимация показывает последовательность экранов.

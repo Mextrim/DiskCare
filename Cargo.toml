@@ -1,11 +1,14 @@
 [package]
 name = "diskcare-studio"
-version = "2.43.0"
+version = "2.44.0"
 edition = "2021"
 
 [[bin]]
 name = "diskcare"
 path = "src/main.rs"
+
+[features]
+doc-capture = ["eframe/__screenshot", "image/png"]
 
 [dependencies]
 eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts"] }

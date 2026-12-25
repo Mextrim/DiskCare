@@ -14,19 +14,22 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "media"
 SHOTS = [
-    ("overview", "studio", "overview", "Обзор системы"),
-    ("cleanup", "studio", "cleanup", "Очистка файлов"),
-    ("disks", "studio", "disks", "Накопители"),
-    ("drivers", "studio", "drivers", "Драйверы"),
-    ("settings", "studio", "settings", "Настройки"),
-    ("winter", "steam-frost", "overview", "DiskCare 2026–2027 Winter"),
-    ("telegram", "telegram-light", "overview", "Telegram · Светлая"),
+    ("diskcare-dark", "studio", "overview", "DiskCare · Тёмная"),
+    ("diskcare-light", "light", "overview", "DiskCare · Светлая"),
+    ("oled", "oled", "overview", "OLED Black"),
+    ("overview", "win10", "overview", "Windows 10 · Обзор"),
+    ("cleanup", "xp", "cleanup", "Windows XP · Очистка"),
+    ("disks", "win98", "disks", "Windows 98 · Накопители"),
+    ("drivers", "win7", "drivers", "Windows 7 · Драйверы"),
+    ("settings", "vodka-orange", "settings", "VODKA Orange · Настройки"),
+    ("gta", "gta6", "overview", "GTA 6 · Обзор"),
+    ("vodka", "vodka-orange", "overview", "VODKA Orange · Обзор"),
 ]
 
 
 def render():
     subprocess.run(["cargo", "build", "--release", "--locked", "--features",
-                    "eframe/__screenshot,image/png"], cwd=ROOT, check=True)
+                    "doc-capture"], cwd=ROOT, check=True)
     for name, theme, page, _ in SHOTS:
         with tempfile.TemporaryDirectory(prefix="diskcare-docs-") as temp:
             settings = Path(temp) / "DiskCare"
@@ -64,7 +67,7 @@ def presentation(name, title, size=(1280, 960)):
 
 
 def compose():
-    presentation("winter", "Обслуживание системы · зимняя тема").save(OUT / "hero.png", optimize=True)
+    presentation("diskcare-dark", "Обслуживание системы · DiskCare").save(OUT / "hero.png", optimize=True)
     frames = []
     for name, _, _, title in SHOTS:
         frame = presentation(name, title, (960, 720))

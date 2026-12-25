@@ -5,7 +5,6 @@ use theme::Theme;
 pub(super) enum Filter {
     #[default]
     All,
-    New,
     Light,
     Dark,
     Retro,
@@ -13,9 +12,8 @@ pub(super) enum Filter {
     Favorites,
 }
 impl Filter {
-    const ALL: [Self; 7] = [
+    const ALL: [Self; 6] = [
         Self::All,
-        Self::New,
         Self::Light,
         Self::Dark,
         Self::Retro,
@@ -25,7 +23,6 @@ impl Filter {
     fn name(self) -> &'static str {
         match self {
             Self::All => "Все",
-            Self::New => "Новые",
             Self::Light => "Светлые",
             Self::Dark => "Тёмные",
             Self::Retro => "Ретро",
@@ -36,7 +33,6 @@ impl Filter {
     fn matches(self, t: Theme, favorites: &[String]) -> bool {
         match self {
             Self::All => true,
-            Self::New => t.newly_added(),
             Self::Light => t.light(),
             Self::Dark => !t.light(),
             Self::Retro => t.retro(),
@@ -48,167 +44,7 @@ impl Filter {
 
 fn preview(p: &egui::Painter, r: Rect, theme: Theme) {
     let c = theme.palette();
-    if theme == Theme::SteamClient {
-        p.rect_filled(r, 2, c.bg);
-        let side = Rect::from_min_max(r.min, Pos2::new(r.left() + r.width() * 0.25, r.bottom()));
-        p.rect_filled(side, 0, c.nav);
-        for i in 0..5 {
-            let y = r.top() + 8.0 + i as f32 * 10.0;
-            if i == 1 {
-                p.rect_filled(
-                    Rect::from_min_size(
-                        Pos2::new(side.left(), y - 4.0),
-                        egui::vec2(side.width(), 9.0),
-                    ),
-                    0,
-                    c.border,
-                );
-            }
-            p.rect_filled(
-                Rect::from_min_size(
-                    Pos2::new(side.left() + 5.0, y - 1.0),
-                    egui::vec2(side.width() * 0.65, 2.0),
-                ),
-                0,
-                if i == 0 { c.accent } else { c.muted },
-            );
-        }
-        let left = side.right() + 8.0;
-        p.rect_filled(
-            Rect::from_min_size(
-                Pos2::new(left, r.top() + 7.0),
-                egui::vec2(r.width() * 0.3, 3.0),
-            ),
-            0,
-            c.text,
-        );
-        let w = (r.right() - left - 12.0) / 3.0;
-        for i in 0..3 {
-            p.rect_filled(
-                Rect::from_min_size(
-                    Pos2::new(left + i as f32 * (w + 3.0), r.top() + 16.0),
-                    egui::vec2(w, 18.0),
-                ),
-                1,
-                c.card,
-            );
-        }
-        for i in 0..2 {
-            p.rect_filled(
-                Rect::from_min_size(
-                    Pos2::new(left, r.top() + 39.0 + i as f32 * 9.0),
-                    egui::vec2(r.right() - left - 4.0, 7.0),
-                ),
-                1,
-                c.card,
-            );
-        }
-        return;
-    }
-    if theme.telegram() {
-        p.rect_filled(r, 4, c.bg);
-        let side = Rect::from_min_max(r.min, Pos2::new(r.left() + r.width() * 0.30, r.bottom()));
-        p.rect_filled(side, 3, c.nav);
-        for i in 0..4 {
-            let y = side.top() + 6.0 + i as f32 * 8.0;
-            p.circle_filled(
-                Pos2::new(side.left() + 6.0, y),
-                2.4,
-                if i == 0 { c.accent } else { c.border },
-            );
-            p.line_segment(
-                [
-                    Pos2::new(side.left() + 12.0, y),
-                    Pos2::new(side.right() - 3.0, y),
-                ],
-                Stroke::new(1.5_f32, c.muted),
-            );
-        }
-        for i in 0..3 {
-            let bubble = Rect::from_min_size(
-                Pos2::new(
-                    side.right() + 7.0 + if i == 1 { r.width() * 0.13 } else { 0.0 },
-                    r.top() + 5.0 + i as f32 * 15.0,
-                ),
-                egui::vec2(r.width() * 0.44, 11.0),
-            );
-            p.rect_filled(
-                bubble,
-                4,
-                if i == 1 {
-                    theme::mix(c.card, c.accent, 0.20)
-                } else {
-                    c.card
-                },
-            );
-        }
-        return;
-    }
-    if theme == Theme::VkNight {
-        p.rect_filled(r, 4, c.bg);
-        p.rect_filled(
-            Rect::from_min_size(r.min, egui::vec2(r.width(), 12.0)),
-            2,
-            c.nav,
-        );
-        let side = Rect::from_min_max(
-            r.min + egui::vec2(0.0, 12.0),
-            Pos2::new(r.left() + r.width() * 0.23, r.bottom()),
-        );
-        p.rect_filled(side, 0, c.nav);
-        for i in 0..4 {
-            p.rect_filled(
-                Rect::from_min_size(
-                    side.min + egui::vec2(4.0, 4.0 + i as f32 * 7.0),
-                    egui::vec2(side.width() * 0.65, 2.0),
-                ),
-                1,
-                if i == 0 { c.accent } else { c.border },
-            );
-        }
-        let cover = Rect::from_min_max(
-            Pos2::new(side.right() + 4.0, r.top() + 16.0),
-            r.max - egui::vec2(4.0, r.height() * 0.35),
-        );
-        vk_ui::cover(p, cover);
-        p.rect_filled(
-            Rect::from_min_max(cover.left_bottom(), r.max - egui::vec2(4.0, 3.0)),
-            2,
-            c.card,
-        );
-        return;
-    }
-    if theme.angular() {
-        p.rect_filled(r, 2, c.bg);
-        p.rect_filled(
-            Rect::from_min_size(r.min, egui::vec2(r.width(), 19.0)),
-            0,
-            c.nav,
-        );
-        let tab = Rect::from_min_size(
-            r.min + egui::vec2(8.0, 3.0),
-            egui::vec2(r.width() * 0.26, 13.0),
-        );
-        vodka_ui::angled(p, tab, c.accent, Stroke::NONE);
-        let body = Rect::from_min_max(r.min + egui::vec2(9.0, 27.0), r.max - egui::vec2(9.0, 6.0));
-        for i in 0..3 {
-            let y = body.top() + i as f32 * body.height() / 3.0;
-            p.rect_filled(
-                Rect::from_min_size(Pos2::new(body.left(), y + 2.0), egui::vec2(9.0, 4.0)),
-                1,
-                if i == 0 { c.accent } else { c.border },
-            );
-            p.line_segment(
-                [
-                    Pos2::new(body.left() + 15.0, y + 8.0),
-                    Pos2::new(body.right(), y + 8.0),
-                ],
-                Stroke::new(1.0_f32, c.border),
-            );
-        }
-        return;
-    }
-    let radius = (theme.radius() / 2).min(10);
+    let radius = theme.radius() / 2;
     p.rect_filled(r, radius, c.bg);
     p.rect_filled(
         Rect::from_min_size(r.min, egui::vec2(r.width(), 16.0)),
@@ -220,105 +56,45 @@ fn preview(p: &egui::Painter, r: Rect, theme: Theme) {
         Pos2::new(r.left() + r.width() * 0.24, r.bottom()),
     );
     p.rect_filled(side, 0, c.nav);
-    if theme == Theme::Mac {
-        for (i, color) in [
-            Color32::from_rgb(239, 92, 82),
-            Color32::from_rgb(240, 186, 65),
-            Color32::from_rgb(65, 185, 91),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            p.circle_filled(r.min + egui::vec2(7.0 + i as f32 * 7.0, 8.0), 2.1, color);
-        }
-    } else {
-        p.rect_filled(
-            Rect::from_min_size(r.min + egui::vec2(5.0, 4.0), egui::vec2(8.0, 8.0)),
-            2,
-            c.accent,
-        );
-        p.line_segment(
-            [r.min + egui::vec2(17.0, 8.0), r.min + egui::vec2(36.0, 8.0)],
-            Stroke::new(1.5_f32, c.muted),
-        );
-        for i in 0..3 {
-            let center = Pos2::new(r.right() - 8.0 - (2 - i) as f32 * 10.0, r.top() + 8.0);
-            let stroke = Stroke::new(1.0_f32, c.muted);
-            let point = |x, y| center + egui::vec2(x, y);
-            match i {
-                0 => {
-                    p.line_segment([point(-3.0, 2.0), point(3.0, 2.0)], stroke);
-                }
-                1 => {
-                    p.rect_stroke(
-                        Rect::from_center_size(center, egui::vec2(6.0, 6.0)),
-                        0,
-                        stroke,
-                        StrokeKind::Inside,
-                    );
-                }
-                _ => {
-                    p.line_segment([point(-2.5, -2.5), point(2.5, 2.5)], stroke);
-                    p.line_segment([point(2.5, -2.5), point(-2.5, 2.5)], stroke);
-                }
-            }
-        }
-    }
     for i in 0..3 {
         p.rect_filled(
             Rect::from_min_size(
-                side.min + egui::vec2(6.0, 8.0 + i as f32 * 9.0),
-                egui::vec2(side.width() * 0.64, 3.0),
+                side.min + egui::vec2(5.0, 5.0 + i as f32 * 9.0),
+                egui::vec2(side.width() * 0.65, 3.0),
             ),
-            2,
-            if i == 1 { c.accent } else { c.border },
+            1,
+            if i == 0 { c.accent } else { c.border },
         );
     }
-    let hero = Rect::from_min_max(
-        Pos2::new(side.right() + 7.0, r.top() + 23.0),
-        r.max - egui::vec2(7.0, 8.0),
+    let body = Rect::from_min_max(
+        Pos2::new(side.right() + 6.0, r.top() + 23.0),
+        r.max - egui::vec2(6.0, 6.0),
     );
-    p.rect_filled(hero, radius, theme::mix(c.card, c.accent, 0.17));
-    p.rect_filled(
-        Rect::from_min_size(
-            Pos2::new(hero.left() + 6.0, hero.bottom() - 5.0),
-            egui::vec2((hero.width() - 12.0).max(0.0), 2.0),
-        ),
-        1,
-        theme::mix(c.accent, c.violet, 0.4),
-    );
+    p.rect_filled(body, radius, theme::mix(c.card, c.accent, 0.13));
     let (glyph, family) = fa_icons::theme_glyph(theme);
     fa_icons::paint_glyph(
         p,
         Rect::from_center_size(
-            Pos2::new(hero.right() - 13.0, hero.center().y),
-            egui::vec2(17.0, 17.0),
+            Pos2::new(body.right() - 13.0, body.center().y),
+            egui::vec2(16.0, 16.0),
         ),
         glyph,
         family,
         c.accent,
     );
-    p.rect_filled(
-        Rect::from_min_size(
-            hero.min + egui::vec2(6.0, 7.0),
-            egui::vec2((hero.width() - 32.0).max(0.0) * 0.75, 3.0),
-        ),
-        2,
-        c.text,
+    p.line_segment(
+        [
+            body.left_top() + egui::vec2(6.0, 7.0),
+            body.right_top() + egui::vec2(-28.0, 7.0),
+        ],
+        Stroke::new(2.0_f32, c.text),
     );
-    p.rect_filled(
-        Rect::from_min_size(
-            hero.min + egui::vec2(6.0, 14.0),
-            egui::vec2((hero.width() - 32.0).max(0.0) * 0.55, 3.0),
-        ),
-        2,
-        c.accent,
-    );
-    p.rect_stroke(
-        r,
-        radius,
-        Stroke::new(1.0_f32, c.border),
-        StrokeKind::Inside,
+    p.line_segment(
+        [
+            body.left_top() + egui::vec2(6.0, 14.0),
+            body.right_top() + egui::vec2(-40.0, 14.0),
+        ],
+        Stroke::new(2.0_f32, c.accent),
     );
 }
 
@@ -334,19 +110,6 @@ impl App {
     pub(super) fn apply_theme(&mut self, choice: Theme, ctx: &egui::Context) {
         if choice == theme::current() {
             return;
-        }
-        // Release artwork belonging to the previous theme from GPU memory.
-        if choice != Theme::Americas {
-            self.launcher_hero = None;
-            self.launcher_hero_loaded = false;
-        }
-        if choice != Theme::SteamFrost {
-            self.steam_hero = None;
-            self.steam_hero_loaded = false;
-        }
-        if choice != Theme::CurseForge {
-            self.curseforge_hero = None;
-            self.curseforge_hero_loaded = false;
         }
         theme::set(choice);
         style(ctx, &self.prefs);
@@ -577,10 +340,10 @@ mod tests {
     use super::*;
     #[test]
     fn filters_and_search() {
-        assert!(matches_query(Theme::Win11Light, "windows 11"));
-        assert!(!matches_query(Theme::Nord, "windows"));
+        assert!(matches_query(Theme::Win10, "windows 10"));
+        assert!(!matches_query(Theme::Gta, "windows"));
         assert!(Filter::Light.matches(Theme::Win7, &[]));
         assert!(!Filter::Dark.matches(Theme::Win7, &[]));
-        assert!(Filter::Favorites.matches(Theme::Nord, &["nord".into()]));
+        assert!(Filter::Favorites.matches(Theme::Gta, &["gta6".into()]));
     }
 }

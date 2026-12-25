@@ -88,7 +88,7 @@ impl App {
                         ui,
                         &mut self.prefs.game_effects,
                         "Игровые эффекты",
-                        "Тематические панели и шкалы в игровых темах. Уменьшение анимации останавливает движение.",
+                        "Неоновая панель накопителя в теме GTA 6.",
                     );
                 });
                 ui.add_space(14.0);
@@ -138,7 +138,7 @@ impl App {
                 ui.add_space(12.0);
                 panel(ui, |ui| {
                     ui.label(heading("Сброс", 23.0));
-                    muted(ui, "Вернуть стандартные параметры и тему DiskCare.");
+                    muted(ui, "Вернуть стандартные параметры и тёмную тему DiskCare.");
                     if secondary(ui, "Сбросить настройки", true) {
                         self.confirm_reset_settings = true;
                     }

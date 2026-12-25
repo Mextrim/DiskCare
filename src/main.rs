@@ -6,15 +6,12 @@ mod chrome;
 mod cleaner;
 mod config_file;
 mod crash_report;
-mod curseforge_ui;
 mod disks;
 mod driver_backup;
 mod driver_tools_ui;
 mod drivers;
 mod drivers_ui;
 mod fa_icons;
-mod game_ui;
-mod launcher_ui;
 mod old_windows;
 mod old_windows_ui;
 mod os_controls;
@@ -24,9 +21,6 @@ mod settings_ui;
 mod space;
 mod space_ui;
 mod startup;
-mod steam_client_ui;
-mod steam_ui;
-mod telegram_ui;
 mod theme;
 mod themes_ui;
 mod ui_events;
@@ -34,7 +28,6 @@ mod updater;
 mod vendor_packages;
 mod vendors;
 mod vendors_ui;
-mod vk_ui;
 mod vodka_ui;
 
 use eframe::egui::{
@@ -176,16 +169,6 @@ impl LogTone {
 
 struct App {
     brand: egui::TextureHandle,
-    launcher_hero: Option<egui::TextureHandle>,
-    launcher_hero_loaded: bool,
-    steam_hero: Option<egui::TextureHandle>,
-    steam_hero_loaded: bool,
-    curseforge_hero: Option<egui::TextureHandle>,
-    curseforge_hero_loaded: bool,
-    curseforge_query: String,
-    vk_query: String,
-    telegram_query: String,
-    telegram_menu: bool,
     tab: Tab,
     prefs: settings::Preferences,
     settings_section: settings_ui::Section,
@@ -270,11 +253,7 @@ fn style(ctx: &egui::Context, prefs: &settings::Preferences) {
     s.visuals.warn_fg_color = c_warn();
     s.visuals.error_fg_color = c_red();
     s.visuals.faint_bg_color = theme::mix(c_card(), c_bg(), 0.35);
-    s.visuals.extreme_bg_color = if theme::current().telegram() {
-        c_card()
-    } else {
-        c_bg()
-    };
+    s.visuals.extreme_bg_color = c_bg();
     s.visuals.code_bg_color = c_card();
     s.visuals.widgets.noninteractive.bg_fill = c_card();
     s.visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, c_border());
@@ -392,52 +371,6 @@ fn icon(p: &egui::Painter, rect: Rect, kind: usize, color: Color32) {
     fa_icons::paint(p, rect, kind, color);
 }
 // Place a control over artwork without moving the surrounding layout cursor.
-fn placed_button(
-    ui: &mut egui::Ui,
-    rect: Rect,
-    id: &str,
-    button: impl egui::Widget,
-) -> egui::Response {
-    let mut child = ui.new_child(
-        egui::UiBuilder::new()
-            .id_salt(("placed-button", id))
-            .max_rect(rect)
-            .layout(Layout::centered_and_justified(egui::Direction::TopDown)),
-    );
-    child.add(button)
-}
-fn icon_button(ui: &mut egui::Ui, kind: usize, label: &str) -> bool {
-    let enabled = ui.is_enabled();
-    let (r, response) = ui.allocate_exact_size(
-        egui::vec2(34.0, 34.0),
-        if enabled {
-            Sense::click()
-        } else {
-            Sense::hover()
-        },
-    );
-    if enabled && (response.hovered() || response.has_focus()) {
-        ui.painter()
-            .rect_filled(r, 7, theme::mix(c_nav(), c_accent(), 0.14));
-    }
-    if enabled && response.has_focus() {
-        ui.painter()
-            .rect_stroke(r, 7, Stroke::new(1.5_f32, c_accent()), StrokeKind::Inside);
-    }
-    fa_icons::paint(
-        ui.painter(),
-        r.shrink(8.0),
-        kind,
-        if enabled { c_text() } else { c_muted() },
-    );
-    response.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
-    if enabled && response.hovered() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-    }
-    let clicked = response.clicked();
-    response.on_hover_text(label);
-    clicked
-}
 fn logo(p: &egui::Painter, r: Rect, texture: egui::TextureId) {
     p.image(
         texture,
@@ -469,10 +402,9 @@ fn paint_section_icon(p: &egui::Painter, r: Rect, kind: usize, color: Color32) {
 }
 fn panel(ui: &mut egui::Ui, f: impl FnOnce(&mut egui::Ui)) {
     let angular = theme::current().angular();
-    let steam = theme::current() == theme::Theme::SteamClient;
     egui::Frame::new()
         .fill(if angular { c_bg() } else { c_card() })
-        .stroke(if angular || steam {
+        .stroke(if angular {
             Stroke::NONE
         } else {
             Stroke::new(1.0_f32, c_border())
@@ -758,24 +690,18 @@ impl App {
             .egui_ctx
             .load_texture("diskcare-brand", image, egui::TextureOptions::LINEAR);
         let (tx, rx) = ui_events::channel(&cc.egui_ctx);
-        let t = tx.clone();
-        thread::spawn(move || {
-            let _ = t.send(Event::Drives(disks::list()));
-        });
+        if cfg!(feature = "doc-capture") && std::env::var_os("EFRAME_SCREENSHOT_TO").is_some() {
+            let _ = tx.send(Event::Drives(disks::list()));
+        } else {
+            let t = tx.clone();
+            thread::spawn(move || {
+                let _ = t.send(Event::Drives(disks::list()));
+            });
+        }
         let admin = disks::elevated();
         let mode = std::env::args().nth(1).unwrap_or_default();
         let mut app = Self {
             brand,
-            launcher_hero: None,
-            launcher_hero_loaded: false,
-            steam_hero: None,
-            steam_hero_loaded: false,
-            curseforge_hero: None,
-            curseforge_hero_loaded: false,
-            curseforge_query: String::new(),
-            vk_query: String::new(),
-            telegram_query: String::new(),
-            telegram_menu: false,
             tab: if mode == "--admin-old-windows" {
                 Tab::Cleanup
             } else if mode == "--admin-drivers" {
@@ -1616,12 +1542,6 @@ impl App {
             });
     }
     fn header(&self, ui: &mut egui::Ui, title: &str, subtitle: &str) {
-        if theme::current() == theme::Theme::SteamClient {
-            ui.label(heading(title, 26.0));
-            muted(ui, subtitle);
-            ui.add_space(12.0);
-            return;
-        }
         ui.horizontal(|ui| {
             ui.label(
                 RichText::new("DISKCARE")
@@ -1682,37 +1602,13 @@ impl App {
         ui.add_space(20.0);
     }
     fn overview(&mut self, ui: &mut egui::Ui) {
-        if theme::current() == theme::Theme::SteamClient {
-            steam_client_ui::overview(self, ui);
-            return;
-        }
-        if theme::current().telegram() {
-            telegram_ui::overview(self, ui);
-            return;
-        }
-        if theme::current() == theme::Theme::VkNight {
-            vk_ui::overview(self, ui);
-            return;
-        }
-        if theme::current() == theme::Theme::CurseForge {
-            curseforge_ui::overview(self, ui);
-            return;
-        }
-        if theme::current() == theme::Theme::SteamFrost {
-            steam_ui::overview(self, ui);
-            return;
-        }
-        if theme::current() == theme::Theme::Americas {
-            launcher_ui::overview(self, ui);
-            return;
-        }
         self.header(
             ui,
             "Центр управления",
             "Очистка файлов и работа с накопителями в одном окне.",
         );
         if let Some(d) = self.drives.iter().find(|d| d.letter == 'C') {
-            appearance::system_card(ui, d, self.prefs.game_effects, self.prefs.reduced_motion);
+            appearance::system_card(ui, d, self.prefs.game_effects);
         } else {
             panel(ui, |ui| {
                 muted(
@@ -2234,32 +2130,14 @@ impl eframe::App for App {
             self.tab = Tab::Settings;
             self.settings_section = settings_ui::Section::About;
         }
-        if theme::current() == theme::Theme::SteamClient {
-            steam_client_ui::navigation(self, ctx);
-        } else if theme::current().telegram() {
-            telegram_ui::navigation(self, ctx);
-        } else if theme::current() == theme::Theme::VkNight {
-            vk_ui::navigation(self, ctx);
-        } else if theme::current() == theme::Theme::CurseForge {
-            curseforge_ui::navigation(self, ctx);
-        } else if theme::current() == theme::Theme::SteamFrost {
-            steam_ui::navigation(self, ctx);
-        } else if theme::current().angular() && ctx.screen_rect().width() >= 960.0 {
+        if theme::current().angular() && ctx.screen_rect().width() >= 960.0 {
             self.top_navigation(ctx);
         } else {
             self.sidebar(ctx);
         }
-        let telegram = theme::current().telegram();
         egui::CentralPanel::default()
-            .frame(
-                egui::Frame::new()
-                    .fill(c_bg())
-                    .inner_margin(if telegram { 18 } else { 26 }),
-            )
+            .frame(egui::Frame::new().fill(c_bg()).inner_margin(26))
             .show(ctx, |ui| {
-                if telegram {
-                    telegram_ui::wallpaper(ui.painter(), ui.max_rect());
-                }
                 scrollbar::show(ui, self.tab, |ui| match self.tab {
                     Tab::Overview => self.overview(ui),
                     Tab::Cleanup => self.cleanup(ui),
@@ -2278,13 +2156,9 @@ impl eframe::App for App {
         self.vendor_install_dialog(ctx);
         self.old_windows_dialog(ctx);
         self.settings_dialog(ctx);
-        if telegram && self.telegram_menu {
-            telegram_ui::menu(self, ctx);
-        }
         chrome::resize_edges(ctx);
         let can_restart = self.work == Work::Idle
             && !self.app_tools.busy()
-            && !self.telegram_menu
             && !self.app_tools.has_confirmation()
             && !self.confirm_reset_settings
             && !self.confirm_delete
@@ -2346,22 +2220,6 @@ fn main() -> eframe::Result<()> {
 #[cfg(test)]
 mod navigation_tests {
     use super::*;
-    #[test]
-    fn artwork_buttons_do_not_move_the_page_cursor() {
-        let context = egui::Context::default();
-        let _ = context.run(Default::default(), |ctx| {
-            egui::CentralPanel::default().show(ctx, |ui| {
-                let (banner, _) = ui.allocate_exact_size(egui::vec2(300.0, 200.0), Sense::hover());
-                let button = Rect::from_min_size(
-                    banner.min + egui::vec2(10.0, 100.0),
-                    egui::vec2(100.0, 30.0),
-                );
-                let _ = placed_button(ui, button, "test", egui::Button::new("Открыть"));
-                let (next, _) = ui.allocate_exact_size(egui::vec2(100.0, 20.0), Sense::hover());
-                assert!(next.top() >= banner.bottom());
-            });
-        });
-    }
     #[test]
     fn every_navigation_item_has_a_color() {
         for i in 0..NAV_ITEMS.len() {

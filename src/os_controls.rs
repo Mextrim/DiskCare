@@ -5,8 +5,7 @@ pub(super) enum Style {
     Classic98,
     Xp,
     Aero7,
-    Modern11,
-    Gnome,
+    Modern10,
 }
 pub(super) fn current() -> Option<Style> {
     use theme::Theme::*;
@@ -14,8 +13,7 @@ pub(super) fn current() -> Option<Style> {
         Win98 => Style::Classic98,
         Xp => Style::Xp,
         Win7 => Style::Aero7,
-        Win11Light | Win11Dark => Style::Modern11,
-        Linux => Style::Gnome,
+        Win10 => Style::Modern10,
         _ => return None,
     })
 }
@@ -24,8 +22,7 @@ pub(super) fn rects(bar: Rect, style: Style) -> [Rect; 3] {
         Style::Classic98 => (24.0, 24.0, 2.0, 9.0),
         Style::Xp => (28.0, 26.0, 3.0, 9.0),
         Style::Aero7 => (34.0, 30.0, 1.0, 9.0),
-        Style::Modern11 => (46.0, bar.height(), 0.0, 0.0),
-        Style::Gnome => (32.0, 32.0, 5.0, 10.0),
+        Style::Modern10 => (46.0, bar.height(), 0.0, 0.0),
     };
     std::array::from_fn(|i| {
         Rect::from_min_size(
@@ -153,7 +150,7 @@ pub(super) fn paint(
                 1.7,
             )
         }
-        Style::Modern11 => {
+        Style::Modern10 => {
             let fill = if (hover || pressed) && enabled {
                 if close {
                     theme::mix(
@@ -182,17 +179,6 @@ pub(super) fn paint(
                 1.5,
             )
         }
-        Style::Gnome => {
-            let fill = if pressed && enabled {
-                theme::mix(c_card(), c_text(), 0.26)
-            } else if hover && enabled {
-                theme::mix(c_card(), c_text(), 0.18)
-            } else {
-                theme::mix(c_nav(), c_text(), 0.09)
-            };
-            p.circle_filled(r.center(), 14.0, fill);
-            (fill, if enabled { c_text() } else { c_muted() }, 1.6)
-        }
     };
     symbol(p, r, kind, maximized, color, fill, thick);
 }
@@ -202,13 +188,7 @@ mod tests {
     #[test]
     fn controls_fit_without_overlap() {
         let bar = Rect::from_min_size(Pos2::ZERO, egui::vec2(860.0, 48.0));
-        for style in [
-            Style::Classic98,
-            Style::Xp,
-            Style::Aero7,
-            Style::Modern11,
-            Style::Gnome,
-        ] {
+        for style in [Style::Classic98, Style::Xp, Style::Aero7, Style::Modern10] {
             let r = rects(bar, style);
             assert!(r.iter().all(|v| bar.contains_rect(*v)));
             assert!(r[0].right() <= r[1].left() && r[1].right() <= r[2].left());

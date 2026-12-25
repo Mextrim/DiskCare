@@ -43,29 +43,6 @@ fn ellipse(c: Pos2, x: f32, y: f32) -> Vec<Pos2> {
 }
 
 fn disk_art(p: &egui::Painter, c: Pos2, scale: f32) {
-    if theme::current() == theme::Theme::Minecraft {
-        let unit = 8.0 * scale;
-        for y in 0..10 {
-            for x in 0..10 {
-                let edge = x == 0 || y == 0 || x == 9 || y == 9;
-                let shade = ((x * 7 + y * 11 + x * y) % 5) as f32 / 5.0;
-                let color = theme::mix(
-                    c_nav(),
-                    c_accent(),
-                    if edge { 0.65 } else { 0.15 + shade * 0.4 },
-                );
-                p.rect_filled(
-                    Rect::from_min_size(
-                        c + egui::vec2((x as f32 - 5.0) * unit, (y as f32 - 5.0) * unit),
-                        egui::vec2(unit, unit),
-                    ),
-                    0,
-                    color,
-                );
-            }
-        }
-        return;
-    }
     let w = 67.0 * scale;
     let h = 27.0 * scale;
     for layer in (0..3).rev() {
@@ -103,18 +80,71 @@ fn disk_art(p: &egui::Painter, c: Pos2, scale: f32) {
     }
 }
 
-pub(super) fn system_card(ui: &mut egui::Ui, d: &disks::Drive, effects: bool, reduced: bool) {
+fn sunset_art(p: &egui::Painter, center: Pos2) {
+    let r = Rect::from_center_size(center, egui::vec2(154.0, 112.0));
+    let p = p.with_clip_rect(r);
+    p.rect_filled(r, 10, Color32::from_rgb(35, 22, 61));
+    let sun = center + egui::vec2(0.0, -13.0);
+    p.circle_filled(sun, 32.0, Color32::from_rgb(255, 139, 173));
+    for y in [0.0, 5.0, 11.0, 18.0] {
+        p.line_segment(
+            [sun + egui::vec2(-34.0, y), sun + egui::vec2(34.0, y)],
+            Stroke::new(1.5_f32, Color32::from_rgb(73, 35, 82)),
+        );
+    }
+    let ground = r.bottom() - 13.0;
+    for (i, height) in [21.0, 34.0, 25.0, 42.0, 29.0, 39.0, 23.0, 32.0, 19.0]
+        .into_iter()
+        .enumerate()
+    {
+        let x = r.left() + i as f32 * 17.2;
+        p.rect_filled(
+            Rect::from_min_max(Pos2::new(x, ground - height), Pos2::new(x + 14.0, ground)),
+            0,
+            Color32::from_rgb(27, 21, 46),
+        );
+        for row in 0..3 {
+            if (i + row) % 3 != 0 {
+                let y = ground - height + 5.0 + row as f32 * 7.0;
+                p.line_segment(
+                    [Pos2::new(x + 4.0, y), Pos2::new(x + 8.0, y)],
+                    Stroke::new(1.0_f32, Color32::from_rgb(208, 122, 200)),
+                );
+            }
+        }
+    }
+    p.line_segment(
+        [Pos2::new(r.left(), ground), Pos2::new(r.right(), ground)],
+        Stroke::new(1.5_f32, c_accent()),
+    );
+}
+
+pub(super) fn system_card(ui: &mut egui::Ui, d: &disks::Drive, effects: bool) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 184.0), Sense::hover());
     let p = ui.painter().with_clip_rect(r);
     gradient(
         &p,
         r,
         theme::current().radius() as f32,
-        theme::mix(c_card(), c_accent(), 0.16),
-        theme::mix(c_card(), c_violet(), 0.16),
+        theme::mix(
+            c_card(),
+            c_accent(),
+            if theme::current() == theme::Theme::Oled {
+                0.06
+            } else {
+                0.16
+            },
+        ),
+        if theme::current() == theme::Theme::Oled {
+            theme::mix(c_card(), c_text(), 0.06)
+        } else {
+            theme::mix(c_card(), c_violet(), 0.16)
+        },
     );
     let art = Pos2::new(r.right() - 108.0, r.center().y);
-    if r.width() >= 580.0 && !(effects && game_ui::artwork(ui, &p, art, reduced)) {
+    if r.width() >= 580.0 && effects && theme::current() == theme::Theme::Gta {
+        sunset_art(&p, art);
+    } else if r.width() >= 580.0 {
         for radius in [51.0, 68.0, 85.0] {
             p.circle_stroke(art, radius, Stroke::new(1.0_f32, c_border()));
         }
@@ -154,20 +184,16 @@ pub(super) fn system_card(ui: &mut egui::Ui, d: &disks::Drive, effects: bool, re
     } else {
         0.0
     };
-    if effects && theme::current().game_pack() {
-        game_ui::segmented_track(&p, track, used);
-    } else {
-        p.rect_filled(track, 4, c_border());
-        if used > 0.0 {
-            p.rect_filled(
-                Rect::from_min_size(
-                    track.min,
-                    egui::vec2(track.width() * used.clamp(0.0, 1.0), 8.0),
-                ),
-                4,
-                c_accent(),
-            );
-        }
+    p.rect_filled(track, 4, c_border());
+    if used > 0.0 {
+        p.rect_filled(
+            Rect::from_min_size(
+                track.min,
+                egui::vec2(track.width() * used.clamp(0.0, 1.0), 8.0),
+            ),
+            4,
+            c_accent(),
+        );
     }
     p.text(
         r.min + egui::vec2(22.0, 140.0),

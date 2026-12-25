@@ -138,7 +138,7 @@ mod tests {
             zoom: 125,
             compact: true,
             startup: StartPage::Drivers,
-            favorite_themes: vec!["nord".into(), "dracula".into()],
+            favorite_themes: vec!["xp".into(), "gta6".into()],
             ..Preferences::default()
         };
         assert_eq!(Preferences::from_json(&p.to_json()), p);
@@ -148,9 +148,9 @@ mod tests {
         );
         assert_eq!(Preferences::from_json(&Value::Null), Preferences::default());
         assert_eq!(
-            Preferences::from_json(&json!({"favorite_themes":["nord","nord","missing"]}))
+            Preferences::from_json(&json!({"favorite_themes":["xp","xp","missing"]}))
                 .favorite_themes,
-            vec!["nord"]
+            vec!["xp"]
         );
     }
 }

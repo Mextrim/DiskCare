@@ -35,62 +35,30 @@ fn control(ui: &mut egui::Ui, r: Rect, kind: usize, maximized: bool, enabled: bo
             (response.hovered(), response.is_pointer_button_down_on()),
         );
     } else {
-        let mac = theme::current() == theme::Theme::Mac;
-        if mac {
-            let color = match kind {
-                0 => Color32::from_rgb(240, 186, 65),
-                1 => Color32::from_rgb(65, 185, 91),
-                _ => Color32::from_rgb(239, 92, 82),
-            };
-            let fill = if enabled && response.is_pointer_button_down_on() {
-                theme::mix(color, Color32::BLACK, 0.18)
-            } else if enabled {
-                color
-            } else {
-                c_border()
-            };
-            p.circle_filled(r.center(), 8.0, fill);
-            if response.hovered() && enabled {
-                let glyph = match kind {
-                    0 => '\u{f2d1}',
-                    1 if maximized => '\u{f2d2}',
-                    1 => '\u{f2d0}',
-                    _ => '\u{f00d}',
-                };
-                fa_icons::paint_glyph(
-                    p,
-                    Rect::from_center_size(r.center(), egui::vec2(9.0, 9.0)),
-                    glyph,
-                    fa_icons::SOLID,
-                    Color32::from_rgb(55, 42, 38),
-                );
-            }
+        let hovered = enabled && response.hovered();
+        let pressed = enabled && response.is_pointer_button_down_on();
+        let fill = if (hovered || pressed) && kind == 2 {
+            theme::mix(
+                Color32::from_rgb(196, 43, 40),
+                Color32::BLACK,
+                if pressed { 0.18 } else { 0.0 },
+            )
+        } else if pressed || hovered {
+            theme::mix(c_nav(), c_text(), if pressed { 0.22 } else { 0.12 })
         } else {
-            let hovered = enabled && response.hovered();
-            let pressed = enabled && response.is_pointer_button_down_on();
-            let fill = if (hovered || pressed) && kind == 2 {
-                theme::mix(
-                    Color32::from_rgb(196, 43, 40),
-                    Color32::BLACK,
-                    if pressed { 0.18 } else { 0.0 },
-                )
-            } else if pressed || hovered {
-                theme::mix(c_nav(), c_text(), if pressed { 0.22 } else { 0.12 })
-            } else {
-                c_nav()
-            };
-            if hovered || pressed {
-                p.rect_filled(r, 8, fill);
-            }
-            let color = if !enabled {
-                c_muted()
-            } else if kind == 2 && (hovered || pressed) {
-                Color32::WHITE
-            } else {
-                c_text()
-            };
-            os_controls::symbol(p, r, kind, maximized, color, fill, 1.7);
+            c_nav()
+        };
+        if hovered || pressed {
+            p.rect_filled(r, 8, fill);
         }
+        let color = if !enabled {
+            c_muted()
+        } else if kind == 2 && (hovered || pressed) {
+            Color32::WHITE
+        } else {
+            c_text()
+        };
+        os_controls::symbol(p, r, kind, maximized, color, fill, 1.7);
     }
     if response.clicked() {
         ui.ctx().send_viewport_cmd(match kind {
